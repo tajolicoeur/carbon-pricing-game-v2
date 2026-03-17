@@ -1,0 +1,1883 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Carbon Pricing Game Simulator</title>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --bg:       #06080f;
+      --bg2:      #0b0f1a;
+      --bg3:      #111827;
+      --border:   rgba(148,163,184,0.12);
+      --border2:  rgba(148,163,184,0.22);
+      --accent:   #38bdf8;
+      --green:    #4ade80;
+      --red:      #f87171;
+      --yellow:   #fbbf24;
+      --purple:   #a78bfa;
+      --orange:   #fb923c;
+      --text:     #f1f5f9;
+      --muted:    #475569;
+      --muted2:   #64748b;
+      --card:     rgba(11,15,26,0.95);
+      --mono:     'IBM Plex Mono', monospace;
+      --sans:     'Space Grotesk', sans-serif;
+    }
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{
+      background:var(--bg);
+      color:var(--text);
+      font-family:var(--sans);
+      min-height:100vh;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 10% 0%, rgba(56,189,248,0.07) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 90% 100%, rgba(74,222,128,0.05) 0%, transparent 60%),
+        linear-gradient(rgba(148,163,184,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(148,163,184,0.03) 1px, transparent 1px);
+      background-size:auto,auto,40px 40px,40px 40px;
+    }
+    .page{display:none;flex-direction:column;align-items:center;padding:28px 16px;min-height:100vh;}
+    .page.active{display:flex;}
+    .row{display:flex;gap:14px;width:100%;max-width:1140px;flex-wrap:wrap;justify-content:center;}
+    .col{display:flex;flex-direction:column;gap:14px;}
+    .card{
+      background:var(--card);border:1px solid var(--border);border-radius:16px;
+      padding:22px 26px;backdrop-filter:blur(16px);box-shadow:0 4px 40px rgba(0,0,0,0.4);width:100%;
+    }
+    .card.g{border-color:rgba(74,222,128,0.2);background:rgba(5,20,12,0.9);}
+    .card.p{border-color:rgba(167,139,250,0.2);background:rgba(15,8,30,0.9);}
+    .card.y{border-color:rgba(251,191,36,0.2);background:rgba(25,18,3,0.9);}
+    .card.r{border-color:rgba(248,113,113,0.2);background:rgba(25,5,5,0.9);}
+    .card.b{border-color:rgba(56,189,248,0.2);background:rgba(3,15,25,0.9);}
+    .logo{
+      font-family:var(--mono);font-size:clamp(26px,5vw,42px);font-weight:600;letter-spacing:-0.03em;
+      background:linear-gradient(135deg,var(--accent) 0%,var(--green) 100%);
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;text-align:center;
+    }
+    .logo-sub{
+      font-family:var(--mono);font-size:11px;letter-spacing:0.18em;text-transform:uppercase;
+      color:var(--muted2);text-align:center;margin-top:4px;
+    }
+    .sh{
+      font-family:var(--mono);font-size:10px;letter-spacing:0.16em;text-transform:uppercase;
+      color:var(--accent);border-bottom:1px solid var(--border);padding-bottom:8px;margin-bottom:14px;
+    }
+    .label{font-size:11px;letter-spacing:0.09em;text-transform:uppercase;color:var(--muted2);display:block;margin-bottom:5px;}
+    .badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-family:var(--mono);font-size:11px;font-weight:500;letter-spacing:0.06em;}
+    .badge.blue{background:rgba(56,189,248,0.1);border:1px solid rgba(56,189,248,0.3);color:var(--accent);}
+    .badge.green{background:rgba(74,222,128,0.1);border:1px solid rgba(74,222,128,0.3);color:var(--green);}
+    .badge.purple{background:rgba(167,139,250,0.1);border:1px solid rgba(167,139,250,0.3);color:var(--purple);}
+    .badge.yellow{background:rgba(251,191,36,0.1);border:1px solid rgba(251,191,36,0.3);color:var(--yellow);}
+    .badge.red{background:rgba(248,113,113,0.1);border:1px solid rgba(248,113,113,0.3);color:var(--red);}
+    .badge.orange{background:rgba(251,146,60,0.1);border:1px solid rgba(251,146,60,0.3);color:var(--orange);}
+    .btn{display:block;width:100%;padding:11px 20px;border:none;border-radius:10px;font-family:var(--mono);font-size:12px;letter-spacing:0.1em;text-transform:uppercase;cursor:pointer;transition:all 0.18s;font-weight:500;}
+    .btn.primary{background:linear-gradient(135deg,#0ea5e9,#0369a1);color:#fff;box-shadow:0 4px 20px rgba(14,165,233,0.3);}
+    .btn.green{background:linear-gradient(135deg,#22c55e,#15803d);color:#fff;box-shadow:0 4px 20px rgba(34,197,94,0.25);}
+    .btn.red{background:linear-gradient(135deg,#ef4444,#991b1b);color:#fff;}
+    .btn.yellow{background:linear-gradient(135deg,#f59e0b,#92400e);color:#fff;}
+    .btn.purple{background:linear-gradient(135deg,#8b5cf6,#5b21b6);color:#fff;}
+    .btn.ghost{background:transparent;border:1px solid var(--border2);color:var(--text);}
+    .btn.sm{padding:7px 14px;font-size:11px;}
+    .btn:hover{opacity:0.85;transform:translateY(-1px);}
+    .btn:active{transform:translateY(0);}
+    .btn:disabled{opacity:0.35;cursor:not-allowed;transform:none;}
+    .btn-row{display:flex;gap:8px;margin-top:12px;}
+    .btn-row .btn{margin-top:0;}
+    input[type=text],input[type=number],select{
+      width:100%;background:rgba(56,189,248,0.05);border:1px solid rgba(56,189,248,0.2);
+      border-radius:8px;color:var(--text);padding:9px 13px;font-family:var(--sans);font-size:14px;outline:none;-webkit-appearance:none;
+    }
+    input:focus,select:focus{border-color:var(--accent);}
+    select option{background:#0b0f1a;}
+    input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer;margin:5px 0;}
+    .slider-row{display:flex;justify-content:space-between;font-size:10px;color:var(--muted);margin-top:2px;}
+    .stat{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid rgba(148,163,184,0.06);font-size:13px;}
+    .stat:last-child{border-bottom:none;}
+    .sk{color:var(--muted2);}
+    .sv{font-family:var(--mono);font-weight:500;color:var(--accent);}
+    .sv.g{color:var(--green);}
+    .sv.r{color:var(--red);}
+    .sv.y{color:var(--yellow);}
+    .sv.p{color:var(--purple);}
+    .hud{display:flex;justify-content:space-between;align-items:center;width:100%;max-width:1140px;background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 24px;margin-bottom:14px;flex-wrap:wrap;gap:8px;}
+    .hud-item{text-align:center;min-width:80px;}
+    .hud-val{font-family:var(--mono);font-size:18px;font-weight:600;}
+    .hud-key{font-size:9px;text-transform:uppercase;letter-spacing:0.12em;color:var(--muted);margin-top:2px;}
+    .timer{font-family:var(--mono);font-size:28px;font-weight:600;color:var(--yellow);text-align:center;}
+    .timer.urgent{color:var(--red);animation:pulse 1s infinite;}
+    @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.4;}}
+    #broadcast-banner{
+      display:none;position:fixed;top:0;left:0;right:0;z-index:999;
+      background:linear-gradient(135deg,rgba(251,191,36,0.95),rgba(251,146,60,0.95));
+      color:#1a0a00;padding:12px 20px;text-align:center;font-family:var(--mono);
+      font-size:13px;font-weight:600;letter-spacing:0.05em;box-shadow:0 4px 20px rgba(251,191,36,0.4);
+    }
+    .acard{border:1px solid var(--border);border-radius:12px;padding:16px 18px;background:rgba(11,15,26,0.6);cursor:pointer;transition:all 0.2s;margin-bottom:10px;}
+    .acard:hover{border-color:var(--accent);background:rgba(18,28,50,0.8);}
+    .acard.subsidised{border-color:rgba(167,139,250,0.35);background:rgba(20,10,35,0.7);}
+    .acard-icon{font-size:20px;margin-bottom:6px;}
+    .acard-name{font-weight:600;font-size:14px;margin-bottom:3px;}
+    .acard-desc{font-size:11px;color:var(--muted2);line-height:1.5;margin-bottom:8px;}
+    .acard-stats{display:flex;gap:8px;flex-wrap:wrap;}
+    .offer-row{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:8px;border:1px solid var(--border);margin-bottom:6px;font-size:12px;background:rgba(11,15,26,0.5);transition:all 0.2s;}
+    .offer-row:hover{border-color:var(--accent);}
+    .offer-row.mine{border-color:rgba(56,189,248,0.3);background:rgba(3,15,25,0.8);}
+    .offer-row.direct{border-color:rgba(167,139,250,0.3);background:rgba(15,8,30,0.8);}
+    @keyframes flashin{from{opacity:0;transform:translateX(-8px);}to{opacity:1;transform:none;}}
+    .flash{animation:flashin 0.35s ease;}
+    .lb-row{display:flex;align-items:center;gap:9px;padding:6px 10px;border-radius:7px;border:1px solid transparent;margin-bottom:3px;font-size:12px;}
+    .lb-row.me{background:rgba(56,189,248,0.08);border-color:rgba(56,189,248,0.25);}
+    .lb-row.even{background:rgba(255,255,255,0.02);}
+    .lb-rank{width:24px;font-family:var(--mono);font-weight:500;color:var(--muted);}
+    .lb-name{flex:1;}
+    .lb-score{font-family:var(--mono);color:var(--green);font-weight:500;}
+    .info-box{background:rgba(56,189,248,0.04);border:1px solid rgba(56,189,248,0.12);border-radius:9px;padding:13px 16px;font-size:12px;color:#7ab8d4;line-height:1.8;margin-bottom:16px;}
+    .info-box b{color:var(--accent);}
+    .info-box b.g{color:var(--green);}
+    .info-box b.p{color:var(--purple);}
+    .info-box b.y{color:var(--yellow);}
+    .result-table{width:100%;border-collapse:collapse;font-size:12px;font-family:var(--mono);}
+    .result-table th{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border2);color:var(--muted2);font-size:10px;letter-spacing:0.1em;text-transform:uppercase;}
+    .result-table td{padding:8px 10px;border-bottom:1px solid var(--border);}
+    .result-table tr:hover td{background:rgba(255,255,255,0.02);}
+    .result-table tr.compliant td:first-child{border-left:3px solid var(--green);}
+    .result-table tr.noncompliant td:first-child{border-left:3px solid var(--red);}
+    .ta-badge{display:inline-block;background:rgba(251,191,36,0.12);border:1px solid rgba(251,191,36,0.35);color:var(--yellow);font-size:11px;padding:2px 10px;border-radius:20px;font-family:var(--mono);}
+    .phase-bar{display:flex;gap:5px;margin-bottom:14px;width:100%;max-width:1140px;}
+    .phase-step{flex:1;padding:8px 6px;text-align:center;border-radius:8px;font-size:11px;font-family:var(--mono);letter-spacing:0.07em;border:1px solid var(--border);color:var(--muted);background:rgba(11,15,26,0.5);transition:all 0.3s;}
+    .phase-step.active{color:var(--text);border-color:var(--accent);background:rgba(56,189,248,0.08);}
+    .phase-step.done{color:var(--green);border-color:rgba(74,222,128,0.25);background:rgba(74,222,128,0.05);}
+
+    .session-row{
+      display:flex;align-items:center;gap:10px;padding:10px 14px;
+      border-radius:10px;border:1px solid var(--border);margin-bottom:8px;
+      background:rgba(11,15,26,0.6);flex-wrap:wrap;
+    }
+    .session-row:hover{border-color:var(--border2);}
+    .session-row.current{border-color:rgba(56,189,248,0.4);background:rgba(56,189,248,0.04);}
+    .session-name{font-family:var(--mono);font-weight:600;color:var(--text);flex:1;min-width:120px;font-size:13px;}
+    .session-meta{font-size:11px;color:var(--muted2);font-family:var(--mono);}
+    .session-actions{display:flex;gap:6px;}
+
+    .sep{height:1px;background:var(--border);margin:14px 0;}
+    .mt{margin-top:10px;}
+    .scroll{max-height:300px;overflow-y:auto;}
+    .scroll::-webkit-scrollbar{width:3px;}
+    .scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+    .big{font-family:var(--mono);font-size:48px;font-weight:600;text-align:center;background:linear-gradient(90deg,var(--accent),var(--green));-webkit-background-clip:text;-webkit-text-fill-color:transparent;}
+    .big.gold{background:linear-gradient(90deg,var(--yellow),var(--orange));-webkit-background-clip:text;}
+    .tech-ee{color:#38bdf8;}
+    .tech-fs{color:#4ade80;}
+    .tech-el{color:#fb923c;}
+    .tech-ccs{color:#a78bfa;}
+
+    /* ── TA Results Popup ── */
+    #ta-popup-overlay{
+      display:none;position:fixed;inset:0;z-index:2000;
+      background:rgba(0,0,0,0.85);backdrop-filter:blur(6px);
+      align-items:center;justify-content:center;padding:20px;
+    }
+    #ta-popup-overlay.open{display:flex;}
+    #ta-popup{
+      background:var(--bg2);border:1px solid var(--border2);border-radius:20px;
+      max-width:900px;width:100%;max-height:90vh;overflow-y:auto;
+      box-shadow:0 20px 80px rgba(0,0,0,0.8);padding:28px 32px;position:relative;
+    }
+    #ta-popup::-webkit-scrollbar{width:4px;}
+    #ta-popup::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+    #ta-popup-close{
+      position:absolute;top:16px;right:18px;background:transparent;border:1px solid var(--border);
+      color:var(--muted);font-size:18px;border-radius:8px;width:34px;height:34px;cursor:pointer;
+      font-family:var(--mono);display:flex;align-items:center;justify-content:center;transition:all 0.15s;
+    }
+    #ta-popup-close:hover{border-color:var(--red);color:var(--red);}
+  </style>
+</head>
+<body>
+
+<div id="broadcast-banner"></div>
+
+<!-- TA Results Popup -->
+<div id="ta-popup-overlay">
+  <div id="ta-popup">
+    <button id="ta-popup-close" onclick="closeTAPopup()">✕</button>
+    <div id="ta-popup-content"></div>
+  </div>
+</div>
+
+<!-- ═══════════════ PAGE: ENTER ═══════════════ -->
+<div class="page active" id="page-enter">
+  <div style="height:50px"></div>
+  <div class="card" style="max-width:500px;">
+    <div class="logo">Carbon Pricing<br/>Game Simulator</div>
+    <div class="logo-sub">EU Emissions Trading Scheme · Classroom Edition</div>
+    <div style="text-align:center;margin:8px 0 20px;">
+      <div style="font-size:11px;color:var(--muted2);line-height:1.8;">
+        Developed by <span style="color:var(--text);">Dr. Roweno J.R.K. Heijmans</span> &amp; <span style="color:var(--text);">Thomas-Alexandre Jolicoeur</span><br/>
+        <span style="color:var(--muted);">University of Groningen</span> &nbsp;·&nbsp; <span style="color:var(--muted);">Norwegian School of Economics</span>
+      </div>
+    </div>
+    <div class="info-box">
+      <b>Objective:</b> Minimise your costs — the firm that preserves the most of its starting €500 budget wins.<br/><br/>
+      Each firm starts with <b>10 free allowances</b> and a baseline of <b>20 tonnes</b> of CO₂ emissions (1 allowance = 1 tonne). Every firm starts <b>short by 10</b> — you must act.<br/><br/>
+      The game has two stages: a <b>Market Phase</b> and a <b>Results</b> phase. Your instructor may also run an optional introductory <b>Tax Stage</b> first, where instead of trading allowances you simply pay a flat carbon tax on your emissions. During the Market Phase, firms may invest in <b>abatement technologies</b> to reduce their emissions, and/or trade allowances in the <b>over-the-counter market</b>. Some firms receive a subsidy on a specific technology — others do not.<br/><br/>
+      To comply, your allowances held must cover your final emissions. Non-compliance carries a <b>heavy penalty</b> of €150 per tonne short.<br/><br/>
+      <b>Note on groups:</b> Half of all firms will receive a <b>technology-specific subsidy</b> on one abatement option — the other half will not. You will only trade and compete with firms in your own group, so subsidised firms form one market and non-subsidised firms form another.
+    </div>
+    <label class="label" for="name-inp">Company Name</label>
+    <input type="text" id="name-inp" placeholder="e.g. Acme Industries..." maxlength="24"/>
+    <label class="label" style="margin-top:12px;" for="session-inp-player">Session ID</label>
+    <input type="text" id="session-inp-player" placeholder="Enter the session ID from your TA..." maxlength="32"/>
+    <div id="join-error" style="display:none;margin-top:10px;padding:10px 14px;background:rgba(248,113,113,0.08);border:1px solid rgba(248,113,113,0.3);border-radius:8px;font-size:12px;color:var(--red);font-family:var(--mono);"></div>
+    <button class="btn primary mt" onclick="joinGame()" style="margin-top:14px;" id="join-btn">Enter Market →</button>
+    <div class="sep"></div>
+    <button class="btn ghost" onclick="openTA()" style="font-size:11px;opacity:0.55;">TA / Instructor Panel</button>
+  </div>
+</div>
+
+<!-- ═══════════════ PAGE: LOBBY ═══════════════ -->
+<div class="page" id="page-lobby">
+  <div style="height:40px"></div>
+  <div class="card" style="max-width:540px;">
+    <div class="logo" id="lob-title">Welcome!</div>
+    <div style="text-align:center;margin:10px 0 16px;" id="lob-badge-area"></div>
+    <div class="info-box" id="lob-info"></div>
+    <div style="display:flex;justify-content:space-around;margin-bottom:18px;">
+      <div style="text-align:center;">
+        <div class="hud-val" style="color:var(--accent);">€500</div>
+        <div class="hud-key">Starting Budget</div>
+      </div>
+      <div style="text-align:center;">
+        <div class="hud-val" style="color:var(--green);" id="lob-permits">10</div>
+        <div class="hud-key">Free Allowances</div>
+      </div>
+      <div style="text-align:center;">
+        <div class="hud-val" style="color:var(--yellow);">45 min</div>
+        <div class="hud-key">Market Phase</div>
+      </div>
+    </div>
+    <div style="font-size:12px;color:var(--muted);text-align:center;font-family:var(--mono);">⏳ Waiting for the TA to start the session...</div>
+  </div>
+  <div class="card" style="max-width:400px;margin-top:14px;" id="lb-lobby"></div>
+</div>
+
+<!-- ═══════════════ PAGE: MARKET ═══════════════ -->
+<div class="page" id="page-market">
+  <div class="hud" id="hud-market"></div>
+  <div class="phase-bar">
+    <div class="phase-step active">1 · Market Phase</div>
+    <div class="phase-step">2 · Results</div>
+  </div>
+  <div class="row">
+    <div style="flex:1 1 400px;max-width:480px;" class="col">
+      <div class="card">
+        <div class="sh">⚙️ Abatement Decisions</div>
+        <div class="info-box" id="ab-info-box">
+          Your baseline emissions are <b id="ab-baseline-disp">20t</b> CO₂. Abatement reduces how much you need to <b>comply</b> — it does <b>not</b> affect your allowance bank. You need to hold enough allowances to cover your <b>final emissions</b> at compliance.
+        </div>
+        <div id="abate-cards-container"></div>
+        <div class="card g" style="margin-top:6px;padding:14px 16px;">
+          <div class="sh">📊 Position Summary</div>
+          <div class="stat"><span class="sk">Total abatement cost</span><span class="sv r" id="ab-total-cost">€0</span></div>
+          <div class="stat"><span class="sk">Budget remaining</span><span class="sv g" id="ab-budget-left">€500</span></div>
+          <div class="stat"><span class="sk">Emissions reduced</span><span class="sv g" id="ab-reduced">0t</span></div>
+          <div class="stat"><span class="sk">Final emissions (need to cover)</span><span class="sv y" id="ab-final-ems">20t</span></div>
+          <div class="stat"><span class="sk">Allowances in bank</span><span class="sv" id="ab-permits">10</span></div>
+          <div class="stat"><span class="sk">Net position</span><span class="sv" id="ab-net-pos">—</span></div>
+        </div>
+      </div>
+    </div>
+    <div style="flex:1 1 360px;max-width:420px;" class="col">
+      <div class="card">
+        <div class="sh">🤝 OTC Trading</div>
+        <div style="font-size:11px;color:var(--muted2);margin-bottom:12px;line-height:1.6;">
+          Post an open offer for anyone in your group, or send a direct offer to a specific firm. All offers are take-it-or-leave-it.
+        </div>
+        <div style="margin-bottom:10px;">
+          <span class="label">Offer type</span>
+          <div style="display:flex;gap:8px;">
+            <button class="btn green sm" id="btn-sell" onclick="setOfferSide('sell')" style="flex:1;">Sell Allowances</button>
+            <button class="btn ghost sm" id="btn-buy" onclick="setOfferSide('buy')" style="flex:1;">Buy Allowances</button>
+          </div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <span class="label">Quantity</span>
+          <input type="number" id="offer-qty" min="1" max="50" value="1" placeholder="qty"/>
+        </div>
+        <div style="margin-bottom:10px;">
+          <span class="label">Price per allowance (€)</span>
+          <input type="number" id="offer-price" min="1" max="999" value="25" placeholder="€"/>
+        </div>
+        <div style="margin-bottom:12px;">
+          <span class="label">Direct to firm (leave blank for open offer)</span>
+          <select id="offer-target">
+            <option value="">— Open offer (anyone can accept) —</option>
+          </select>
+        </div>
+        <button class="btn primary" onclick="postOffer()">Post Offer →</button>
+        <div style="margin-top:7px;font-size:11px;color:var(--muted);text-align:center;" id="offer-msg"></div>
+      </div>
+      <div class="card">
+        <div class="sh">📬 Open Offers (Your Group)</div>
+        <div id="open-offers-list" class="scroll" style="max-height:260px;">
+          <div style="color:var(--muted);font-size:12px;padding:8px 0;text-align:center;">No open offers yet.</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="sh">📨 Offers Sent To Me</div>
+        <div id="direct-offers-list" class="scroll" style="max-height:200px;">
+          <div style="color:var(--muted);font-size:12px;padding:8px 0;text-align:center;">No direct offers.</div>
+        </div>
+      </div>
+    </div>
+    <div style="flex:0 0 260px;" class="col">
+      <div class="card b">
+        <div class="sh">⏱ Market Phase</div>
+        <div class="timer" id="market-timer">45:00</div>
+        <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:6px;">remaining</div>
+      </div>
+      <div class="card">
+        <div class="sh">📋 My Active Offers</div>
+        <div id="my-offers-list" class="scroll" style="max-height:200px;">
+          <div style="color:var(--muted);font-size:12px;padding:8px 0;text-align:center;">No active offers.</div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="sh">⚡ Recent Trades</div>
+        <div id="trades-list" class="scroll" style="max-height:200px;">
+          <div style="color:var(--muted);font-size:12px;padding:8px 0;text-align:center;">No trades yet.</div>
+        </div>
+      </div>
+      <div class="card" id="lb-market"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ PAGE: TAX PHASE ═══════════════ -->
+<div class="page" id="page-tax">
+  <div class="hud" id="hud-tax"></div>
+  <div class="phase-bar" id="phase-bar-tax">
+    <div class="phase-step active">1 · Tax Phase</div>
+    <div class="phase-step">2 · Tax Results</div>
+    <div class="phase-step">3 · ETS Market</div>
+    <div class="phase-step">4 · ETS Results</div>
+  </div>
+  <div class="row">
+    <div style="flex:1 1 400px;max-width:520px;" class="col">
+      <div class="card">
+        <div class="sh">💰 Carbon Tax — Abatement Decisions</div>
+        <div class="info-box" id="tax-info-box">
+          The government has set a <b>carbon tax of <span id="tax-rate-disp">€30</span>/tonne</b>.
+          You pay this tax on every tonne you emit. Abate whenever your
+          <b>abatement cost per tonne &lt; tax rate</b> — otherwise it's cheaper to just pay the tax.
+          There is <b>no trading</b> in this stage.
+        </div>
+        <div id="tax-abate-cards-container"></div>
+        <div class="card g" style="margin-top:6px;padding:14px 16px;">
+          <div class="sh">📊 Tax Summary</div>
+          <div class="stat"><span class="sk">Abatement cost</span><span class="sv r" id="tax-ab-cost">€0</span></div>
+          <div class="stat"><span class="sk">Emissions after abatement</span><span class="sv y" id="tax-final-ems">20t</span></div>
+          <div class="stat"><span class="sk">Tax bill (remaining emissions × rate)</span><span class="sv r" id="tax-bill">€600</span></div>
+          <div class="stat"><span class="sk">Total cost (abatement + tax)</span><span class="sv r" id="tax-total-cost">€600</span></div>
+        </div>
+      </div>
+    </div>
+    <div style="flex:0 0 280px;" class="col">
+      <div class="card b">
+        <div class="sh">⏱ Tax Phase</div>
+        <div class="timer" id="tax-timer">15:00</div>
+        <div style="font-size:11px;color:var(--muted);text-align:center;margin-top:6px;">remaining</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ PAGE: TAX RESULTS ═══════════════ -->
+<div class="page" id="page-tax-results">
+  <div style="height:24px;"></div>
+  <div style="width:100%;max-width:1140px;">
+    <div class="logo" style="margin-bottom:6px;">Tax Stage — Results</div>
+    <div class="logo-sub" id="tax-res-session-label" style="margin-bottom:20px;"></div>
+    <div class="row" style="margin-bottom:14px;">
+      <div style="flex:1 1 380px;max-width:460px;">
+        <div class="card">
+          <div class="sh">🏭 Your Firm — <span id="tax-res-firm-name">—</span></div>
+          <div class="big" id="tax-res-budget-left">€500</div>
+          <div style="text-align:center;color:var(--muted);font-size:12px;margin-bottom:16px;">budget remaining after tax stage</div>
+          <div class="stat"><span class="sk">Group</span><span class="sv" id="tax-res-group">—</span></div>
+          <div class="stat"><span class="sk">Subsidy received</span><span class="sv p" id="tax-res-subsidy">—</span></div>
+          <div class="stat"><span class="sk">Tax rate</span><span class="sv y" id="tax-res-rate">—</span></div>
+          <div class="sep"></div>
+          <div class="stat"><span class="sk">Baseline emissions</span><span class="sv" id="tax-res-baseline">20t</span></div>
+          <div class="stat"><span class="sk">Abatement achieved</span><span class="sv g" id="tax-res-abated">—</span></div>
+          <div class="stat"><span class="sk">Final emissions</span><span class="sv y" id="tax-res-final-ems">—</span></div>
+          <div class="stat"><span class="sk">Abatement cost</span><span class="sv r" id="tax-res-abcost">—</span></div>
+          <div class="stat"><span class="sk">Tax paid</span><span class="sv r" id="tax-res-taxpaid">—</span></div>
+          <div class="stat"><span class="sk">Total cost</span><span class="sv r" id="tax-res-totalcost">—</span></div>
+          <div class="sep"></div>
+          <div class="sh" style="margin-top:8px;">🔬 Abatement Cost per Tonne vs Tax Rate</div>
+          <div id="tax-res-mac-table" style="font-size:12px;"></div>
+          <div style="margin-top:10px;padding:10px;background:rgba(251,191,36,0.05);border-radius:8px;font-size:12px;color:var(--muted2);line-height:1.7;" id="tax-res-lesson"></div>
+        </div>
+      </div>
+      <div style="flex:1 1 300px;max-width:380px;" class="col">
+        <div class="card y">
+          <div class="sh">📊 Group Comparison — Average Total Cost</div>
+          <div class="stat"><span class="sk">Group A avg. total cost</span><span class="sv y" id="tax-grp-cost-a">—</span></div>
+          <div class="stat"><span class="sk">Group B avg. total cost</span><span class="sv p" id="tax-grp-cost-b">—</span></div>
+          <div style="margin-top:12px;font-size:11px;color:var(--muted2);line-height:1.7;" id="tax-grp-explanation"></div>
+        </div>
+        <div class="card" id="lb-tax-results"></div>
+        <div class="card b" style="padding:16px 18px;">
+          <div class="sh">⏭ Next Stage</div>
+          <div style="font-size:12px;color:var(--muted2);margin-bottom:12px;line-height:1.6;">
+            Budget resets to <b style="color:var(--accent);">€500</b> for the ETS Market Phase.
+            Your abatement costs and group assignments carry over.
+          </div>
+          <div style="font-size:12px;color:var(--muted);text-align:center;font-family:var(--mono);" id="tax-res-wait">⏳ Waiting for TA to start ETS phase...</div>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sh">🏆 All Firms — Tax Stage Results</div>
+      <div style="overflow-x:auto;">
+        <table class="result-table">
+          <thead>
+            <tr>
+              <th>Rank</th><th>Firm</th><th>Group</th><th>Subsidy</th>
+              <th>Abated (t)</th><th>Final Ems.</th>
+              <th>Abate Cost</th><th>Tax Paid</th><th>Total Cost</th><th>Budget Left</th>
+            </tr>
+          </thead>
+          <tbody id="tax-results-tbody"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:14px;">
+        <button class="btn green" style="width:auto;padding:10px 20px;" onclick="downloadTaxCSV()">⬇ Download CSV</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ PAGE: RESULTS ═══════════════ -->
+<div class="page" id="page-results">
+  <div style="height:24px;"></div>
+  <div style="width:100%;max-width:1140px;">
+    <div class="logo" style="margin-bottom:6px;">Results</div>
+    <div class="logo-sub" id="results-session-label" style="margin-bottom:20px;"></div>
+    <div class="row" style="margin-bottom:14px;">
+      <div style="flex:1 1 380px;max-width:460px;">
+        <div class="card" id="my-result-card">
+          <div class="sh">🏭 Your Firm — <span id="res-firm-name">—</span></div>
+          <div class="big" id="res-profit">0</div>
+          <div style="text-align:center;color:var(--muted);font-size:12px;margin-bottom:16px;">total profit / loss</div>
+          <div class="stat"><span class="sk">Group</span><span class="sv" id="res-group">—</span></div>
+          <div class="stat"><span class="sk">Subsidy received</span><span class="sv p" id="res-subsidy">—</span></div>
+          <div class="stat"><span class="sk">Cheapest abatement tech</span><span class="sv y" id="res-cheapest">—</span></div>
+          <div class="sep"></div>
+          <div class="stat"><span class="sk">Baseline emissions</span><span class="sv" id="res-baseline">—</span></div>
+          <div class="stat"><span class="sk">Abatement achieved</span><span class="sv g" id="res-abated">—</span></div>
+          <div class="stat"><span class="sk">Final emissions</span><span class="sv y" id="res-final-ems">—</span></div>
+          <div class="stat"><span class="sk">Allowances held at compliance</span><span class="sv" id="res-permits">—</span></div>
+          <div class="stat"><span class="sk">Abatement cost</span><span class="sv r" id="res-abcost">—</span></div>
+          <div class="stat"><span class="sk">Trading P&amp;L</span><span class="sv" id="res-tradepnl">—</span></div>
+          <div class="stat"><span class="sk">Non-compliance penalty</span><span class="sv r" id="res-penalty">—</span></div>
+          <div class="stat"><span class="sk">Compliance status</span><span class="sv" id="res-compliance">—</span></div>
+        </div>
+      </div>
+      <div style="flex:1 1 300px;max-width:380px;" class="col">
+        <div class="card y">
+          <div class="sh">📈 Carbon Price Comparison</div>
+          <div class="stat"><span class="sk">Group A avg. trade price</span><span class="sv y" id="grp-price-a">—</span></div>
+          <div class="stat"><span class="sk">Group B avg. trade price</span><span class="sv p" id="grp-price-b">—</span></div>
+          <div style="margin-top:12px;font-size:11px;color:var(--muted2);line-height:1.7;" id="price-explanation"></div>
+        </div>
+        <div class="card" id="lb-results"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="sh">🏆 All Firms — Final Results</div>
+      <div style="overflow-x:auto;">
+        <table class="result-table" id="results-table">
+          <thead>
+            <tr>
+              <th>Rank</th><th>Firm</th><th>Group</th><th>Subsidy</th>
+              <th>Final Ems.</th><th>Allowances</th><th>Abate Cost</th>
+              <th>Trade P&amp;L</th><th>Penalty</th><th>Profit</th><th>Status</th>
+            </tr>
+          </thead>
+          <tbody id="results-tbody"></tbody>
+        </table>
+      </div>
+      <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
+        <button class="btn green" style="width:auto;padding:10px 20px;" onclick="downloadCSV()">⬇ Download CSV</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════ PAGE: TA PANEL ═══════════════ -->
+<div class="page" id="page-ta">
+  <div style="height:20px;"></div>
+  <div class="card" style="max-width:720px;">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px;">
+      <div class="logo" style="font-size:22px;text-align:left;">TA Control Panel</div>
+      <span class="ta-badge">INSTRUCTOR</span>
+    </div>
+
+    <div class="sh">Session Setup</div>
+    <div style="display:flex;gap:10px;margin-bottom:16px;flex-wrap:wrap;">
+      <div style="flex:1;min-width:180px;">
+        <span class="label">Session ID</span>
+        <input type="text" id="ta-session-id" placeholder="e.g. ENV301-March2026" maxlength="32"/>
+      </div>
+      <div style="flex:0 0 160px;">
+        <span class="label">Session Size</span>
+        <select id="ta-session-size">
+          <option value="10">10 players</option>
+          <option value="30">30 players</option>
+          <option value="40">40 players</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="sh">Game State</div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px;">
+      <div class="stat" style="flex:1;border:1px solid var(--border);border-radius:8px;padding:10px 14px;">
+        <span class="sk">Phase</span><span class="sv" id="ta-phase">—</span>
+      </div>
+      <div class="stat" style="flex:1;border:1px solid var(--border);border-radius:8px;padding:10px 14px;">
+        <span class="sk">Session</span><span class="sv" id="ta-session-disp">—</span>
+      </div>
+      <div class="stat" style="flex:1;border:1px solid var(--border);border-radius:8px;padding:10px 14px;">
+        <span class="sk">Players</span><span class="sv" id="ta-players">—</span>
+      </div>
+    </div>
+
+    <div class="sh">Tax Stage Controls</div>
+    <div style="display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
+      <div style="flex:1;min-width:140px;">
+        <span class="label">Tax Rate (€/tonne)</span>
+        <input type="number" id="ta-tax-rate" min="1" max="200" value="30" placeholder="€/t"/>
+      </div>
+      <div style="flex:1;min-width:140px;">
+        <span class="label">Tax Phase Duration (min)</span>
+        <input type="number" id="ta-tax-duration" min="1" max="60" value="15" placeholder="min"/>
+      </div>
+    </div>
+    <div class="btn-row" style="margin-bottom:16px;">
+      <button class="btn purple" onclick="taStartTax()">▶ Start Tax Phase</button>
+      <button class="btn yellow" onclick="taEndTax()">⏹ End Tax Phase Early</button>
+      <button class="btn ghost" onclick="taShowPopup('tax')" style="color:var(--purple);border-color:rgba(167,139,250,0.4);">📊 View Tax Results</button>
+    </div>
+
+    <div class="sh">ETS Market Controls</div>
+    <div style="display:flex;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
+      <div style="flex:1;min-width:140px;">
+        <span class="label">ETS Duration (min)</span>
+        <input type="number" id="ta-ets-duration" min="1" max="120" value="45" placeholder="min"/>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn green" onclick="taStartETS()">▶ Start ETS Phase</button>
+      <button class="btn yellow" onclick="taEndMarket()">⏹ End ETS Phase Early</button>
+      <button class="btn red" onclick="taReset()">↺ Reset Current Session</button>
+      <button class="btn ghost" onclick="taShowPopup('ets')" style="color:var(--green);border-color:rgba(74,222,128,0.4);">📊 View ETS Results</button>
+    </div>
+
+    <div class="sep"></div>
+    <div class="sh">Broadcast Message</div>
+    <div style="display:flex;gap:8px;margin-bottom:4px;">
+      <input type="text" id="ta-broadcast-msg" placeholder="e.g. ⏰ 20 minutes remaining — make sure your position is covered!" style="flex:1;"/>
+      <button class="btn yellow" style="width:auto;padding:10px 16px;white-space:nowrap;" onclick="taBroadcast()">Send</button>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:16px;">Message will appear as a banner on all player screens.</div>
+
+    <div class="sep"></div>
+    <div class="sh">Market Overview</div>
+    <div id="ta-market-overview" style="font-size:13px;color:var(--muted);">Loading...</div>
+
+    <div class="sep"></div>
+    <div class="sh">All Players</div>
+    <div id="ta-player-list" class="scroll" style="max-height:320px;"></div>
+
+    <div class="sep"></div>
+
+    <div class="sh">🌐 All Live Sessions</div>
+    <div style="font-size:11px;color:var(--muted2);margin-bottom:12px;line-height:1.7;">
+      All sessions currently in the database. <b style="color:var(--accent);">Load</b> switches the panel to that session.
+      <b style="color:var(--yellow);">Pause</b> moves all players back to the lobby.
+      <b style="color:var(--red);">Delete</b> wipes the session permanently.
+    </div>
+    <div id="ta-sessions-list">
+      <div style="color:var(--muted);font-size:12px;text-align:center;padding:16px 0;font-family:var(--mono);">Scanning sessions...</div>
+    </div>
+    <div style="margin-top:10px;">
+      <button class="btn ghost sm" style="width:auto;padding:7px 16px;" onclick="refreshAllSessions()">↻ Refresh Sessions</button>
+    </div>
+
+    <div class="sep"></div>
+    <button class="btn ghost" onclick="showPage('enter')" style="font-size:11px;">← Back to Game</button>
+  </div>
+</div>
+
+<!-- ═══════════════ JAVASCRIPT ═══════════════ -->
+<script>
+// ════════════════════════════════════════
+// CONSTANTS
+// ════════════════════════════════════════
+const START_BUDGET    = 500;
+const FREE_ALLOWANCES = 10;
+const BASELINE_EMS    = 20;
+const PENALTY_PER_T   = 150;
+const MARKET_DURATION = 45 * 60;
+
+const TECHS = [
+  { id:'ee',  name:'Energy Efficiency',           icon:'🔧', color:'tech-ee', costMin:15, costMax:30, maxT:5  },
+  { id:'fs',  name:'Fuel Switching / Renewables', icon:'☀️', color:'tech-fs', costMin:25, costMax:45, maxT:8  },
+  { id:'el',  name:'Electrification of Heat',     icon:'⚡', color:'tech-el', costMin:40, costMax:70, maxT:10 },
+  { id:'ccs', name:'CCS',                         icon:'🏭', color:'tech-ccs', costMin:60, costMax:100, maxT:12 },
+];
+
+const SUBSIDY_DISCOUNT = 0.45;
+
+const SUBSIDY_PLANS = {
+  10: { order: ['ee','ee','fs','fs','ccs'], label: (t)=>t==='ee'?'Energy Efficiency':t==='fs'?'Fuel Switching':'CCS' },
+  30: { order: ['ee','ee','ee','ee','fs','fs','fs','fs','el','el','el','el','ccs','ccs','ccs'], label: (t)=>TECHS.find(x=>x.id===t).name },
+  40: { order: ['ee','ee','ee','ee','ee','fs','fs','fs','fs','fs','el','el','el','el','el','ccs','ccs','ccs','ccs','ccs'], label: (t)=>TECHS.find(x=>x.id===t).name }
+};
+
+// ════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════
+let playerName  = '';
+let sessionId   = '';
+let myGroup     = '';
+let mySubsidy   = null;
+let myCosts     = {};
+let budget      = START_BUDGET;
+let permits     = FREE_ALLOWANCES;
+let myEmissions = BASELINE_EMS;
+let abateCost   = 0;
+let tradingPnL  = 0;
+let phase       = 'lobby';
+let sessionSize = 10;
+let timerInterval = null;
+let timeLeft    = 0;
+let offerSide   = 'sell';
+
+function activeTechs(){
+  if(sessionSize===10) return TECHS.filter(t=>t.id!=='el');
+  return TECHS;
+}
+
+// ════════════════════════════════════════
+// FIREBASE
+// ════════════════════════════════════════
+const firebaseConfig = {
+  apiKey: "AIzaSyAH0Y4_2dZPiLPNrafkf9OJe_ihFHPX284",
+  authDomain: "ets-game.firebaseapp.com",
+  databaseURL: "https://ets-game-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "ets-game",
+  storageBucket: "ets-game.firebasestorage.app",
+  messagingSenderId: "1046961530178",
+  appId: "1:1046961530178:web:1413eb69ed9e139cf454db"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+// ════════════════════════════════════════
+// UTILS
+// ════════════════════════════════════════
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+}
+function euro(n){ return (n>=0?'€':'-€')+Math.abs(Math.round(n)).toLocaleString(); }
+function randInt(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+function safeKey(s){ return s.replace(/\s+/g,'_').replace(/[.#$\[\]]/g,'_').toLowerCase(); }
+function techById(id){ return TECHS.find(t=>t.id===id); }
+function techColor(id){
+  const map={ee:'var(--accent)',fs:'var(--green)',el:'var(--orange)',ccs:'var(--purple)'};
+  return map[id]||'var(--text)';
+}
+function subsidyLabel(id){ return id ? (techById(id)?.name||id)+' Subsidy' : 'None'; }
+
+function drawMyCosts(){
+  const costs={};
+  TECHS.forEach(t=>{
+    let c = randInt(t.costMin, t.costMax);
+    if(mySubsidy===t.id) c = Math.max(1, Math.round(c*(1-SUBSIDY_DISCOUNT)));
+    costs[t.id] = c;
+  });
+  return costs;
+}
+
+function cheapestTech(costs){
+  let best=null, bestCpt=Infinity;
+  activeTechs().forEach(t=>{
+    if(costs[t.id]<bestCpt){ bestCpt=costs[t.id]; best=t.id; }
+  });
+  return best;
+}
+
+function showJoinError(msg){
+  const el = document.getElementById('join-error');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+function hideJoinError(){
+  document.getElementById('join-error').style.display = 'none';
+}
+
+// ════════════════════════════════════════
+// JOIN GAME  — with session validation + name uniqueness
+// ════════════════════════════════════════
+async function joinGame(){
+  const n = document.getElementById('name-inp').value.trim();
+  const s = document.getElementById('session-inp-player').value.trim();
+  hideJoinError();
+
+  if(!n){ showJoinError('Please enter a company name.'); return; }
+  if(!s){ showJoinError('Please enter a Session ID.'); return; }
+
+  const btn = document.getElementById('join-btn');
+  btn.disabled = true;
+  btn.textContent = 'Checking...';
+
+  try {
+    // ── 1. Check session exists ──
+    const stateSnap = await db.ref(s+'/gamestate').get();
+    if(!stateSnap.exists()){
+      showJoinError('❌ Session "'+s+'" does not exist. Check the ID with your TA.');
+      btn.disabled = false; btn.textContent = 'Enter Market →';
+      return;
+    }
+
+    const state = stateSnap.val()||{};
+    const size  = state.size||10;
+    sessionSize = size;
+
+    // ── 2. Check name not already taken ──
+    const nameKey    = safeKey(n);
+    const nameSnap   = await db.ref(s+'/players/'+nameKey).get();
+    if(nameSnap.exists()){
+      showJoinError('❌ Company name "'+n+'" is already taken in this session. Choose a different name.');
+      btn.disabled = false; btn.textContent = 'Enter Market →';
+      return;
+    }
+
+    // ── 3. Continue joining ──
+    sessionId = s;
+    playerName = n;
+
+    const playersSnap = await db.ref(s+'/players').get();
+    const existing = playersSnap.exists() ? Object.values(playersSnap.val()) : [];
+    const halfSize = size/2;
+    const countA = existing.filter(p=>p.group==='A').length;
+    const countB = existing.filter(p=>p.group==='B').length;
+
+    if(countA<=countB && countA<halfSize) myGroup='A';
+    else if(countB<halfSize) myGroup='B';
+    else myGroup = countA<=countB ? 'A' : 'B';
+
+    mySubsidy = null;
+    if(myGroup==='B'){
+      const plan = SUBSIDY_PLANS[size]||SUBSIDY_PLANS[10];
+      const bPlayers = existing.filter(p=>p.group==='B');
+      const idx = bPlayers.length % plan.order.length;
+      mySubsidy = plan.order[idx];
+    }
+
+    myCosts = drawMyCosts();
+    budget = START_BUDGET;
+    permits = FREE_ALLOWANCES;
+    myEmissions = BASELINE_EMS;
+    abateCost = 0;
+    tradingPnL = 0;
+    phase = 'lobby';
+
+    await db.ref(s+'/players/'+nameKey).set({
+      name:playerName, group:myGroup, subsidy:mySubsidy, score:0, ts:Date.now()
+    });
+
+    document.getElementById('lob-title').textContent = 'Welcome, '+playerName+'!';
+    if(myGroup==='B'){
+      const techName = techById(mySubsidy)?.name||mySubsidy;
+      document.getElementById('lob-badge-area').innerHTML =
+        `<span class="badge purple">★ Group B — ${techName} Subsidy</span>`;
+      document.getElementById('lob-info').innerHTML =
+        `You are in <b>Group B</b>. You have received a <b class="p">${techName} subsidy</b> which reduces your cost for that technology by ~45%. You will trade <b>only within Group B</b>. Watch how subsidies affect your group's equilibrium carbon price compared to Group A.`;
+    } else {
+      document.getElementById('lob-badge-area').innerHTML =
+        `<span class="badge blue">Group A — No Subsidy</span>`;
+      document.getElementById('lob-info').innerHTML =
+        `You are in <b>Group A</b> — no subsidies. You face the full market cost for all abatement technologies. You will trade <b>only within Group A</b>. After the game, compare your group's carbon price to Group B's.`;
+    }
+
+    showPage('lobby');
+    startLeaderboardListener();
+    startBroadcastListener();
+
+    db.ref(s+'/gamestate').on('value', snap=>{
+      const gs = snap.val();
+      if(!gs) return;
+      if(gs.phase==='tax' && phase==='lobby')          startTaxPhase(gs);
+      if(gs.phase==='tax-results' && phase==='tax')    goToTaxResults();
+      if(gs.phase==='market' && (phase==='lobby'||phase==='tax-results')) startMarketPhase(gs);
+      if(gs.phase==='results' && phase==='market')     goToResults();
+    });
+
+  } catch(err) {
+    showJoinError('Connection error: '+err.message);
+  }
+
+  btn.disabled = false;
+  btn.textContent = 'Enter Market →';
+}
+
+// ════════════════════════════════════════
+// LEADERBOARD
+// ════════════════════════════════════════
+function startLeaderboardListener(){
+  db.ref(sessionId+'/lb').on('value', snap=>{
+    const data = snap.val()||{};
+    const lb = Object.values(data).sort((a,b)=>b.score-a.score);
+    renderAllLBs(lb);
+  });
+}
+async function saveScore(){
+  await db.ref(sessionId+'/lb/'+safeKey(playerName)).set({
+    name:playerName, score:budget-START_BUDGET, group:myGroup, subsidy:mySubsidy, ts:Date.now()
+  });
+}
+function renderAllLBs(lb){
+  const html = buildLbHtml(lb);
+  ['lb-lobby','lb-tax-results','lb-market','lb-results'].forEach(id=>{
+    const el=document.getElementById(id);
+    if(el) el.innerHTML=html;
+  });
+}
+function buildLbHtml(lb){
+  let h=`<div class="sh">🏆 Leaderboard</div>`;
+  if(!lb||!lb.length) return h+`<div style="color:var(--muted);font-size:12px;text-align:center;padding:8px 0;">No players yet...</div>`;
+  lb.slice(0,12).forEach((e,i)=>{
+    const me = e.name===playerName;
+    const medal = i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.';
+    const grpBadge = e.group==='B'
+      ? `<span style="color:var(--purple);font-size:10px;">★SUB</span>`
+      : `<span style="font-size:10px;color:var(--muted);">A</span>`;
+    h+=`<div class="lb-row ${me?'me':i%2===0?'even':''}">
+      <span class="lb-rank">${medal}</span>
+      <span class="lb-name" style="${me?'color:var(--accent)':''}">${e.name}</span>
+      ${grpBadge}
+      <span class="lb-score">${(e.score||0).toLocaleString()}</span>
+    </div>`;
+  });
+  return h;
+}
+
+// ════════════════════════════════════════
+// BROADCAST
+// ════════════════════════════════════════
+function startBroadcastListener(){
+  db.ref(sessionId+'/broadcast').on('value', snap=>{
+    const msg = snap.val();
+    const banner = document.getElementById('broadcast-banner');
+    if(msg && msg.text){
+      banner.textContent = msg.text;
+      banner.style.display='block';
+      setTimeout(()=>{ banner.style.display='none'; },12000);
+    }
+  });
+}
+
+// ════════════════════════════════════════
+// HUD
+// ════════════════════════════════════════
+function refreshHud(){
+  const liveBudget = START_BUDGET - abateCost + tradingPnL;
+  const profit = liveBudget - START_BUDGET;
+  document.getElementById('hud-market').innerHTML = `
+    <div class="hud-item"><div class="hud-val" style="color:var(--accent);">${playerName.substring(0,14)}</div><div class="hud-key">Firm</div></div>
+    <div class="hud-item"><div class="hud-val" style="color:${myGroup==='B'?'var(--purple)':'var(--accent)'}">${myGroup}</div><div class="hud-key">Group</div></div>
+    <div class="hud-item"><div class="hud-val" style="color:var(--green);">${euro(liveBudget)}</div><div class="hud-key">Budget</div></div>
+    <div class="hud-item"><div class="hud-val" style="color:var(--yellow);">${permits}</div><div class="hud-key">Allowances</div></div>
+    <div class="hud-item"><div class="hud-val" style="color:var(--yellow);">${myEmissions}t</div><div class="hud-key">Need to Cover</div></div>
+    <div class="hud-item"><div class="hud-val" style="color:${profit>=0?'var(--green)':'var(--red)'}">${profit>=0?'+':''}${profit.toLocaleString()}</div><div class="hud-key">P&L</div></div>`;
+}
+
+// ════════════════════════════════════════
+// TIMER
+// ════════════════════════════════════════
+function startTimer(seconds, elId, onEnd){
+  clearInterval(timerInterval);
+  timeLeft = seconds;
+  renderTimer(elId);
+  timerInterval = setInterval(()=>{
+    timeLeft--;
+    renderTimer(elId);
+    if(timeLeft<=0){ clearInterval(timerInterval); onEnd(); }
+  },1000);
+}
+function renderTimer(elId){
+  const el=document.getElementById(elId);
+  if(!el) return;
+  const m=Math.floor(timeLeft/60), s=timeLeft%60;
+  el.textContent = m+':'+(s<10?'0':'')+s;
+  el.className = 'timer'+(timeLeft<=300?' urgent':'');
+}
+
+// ════════════════════════════════════════
+// TAX STAGE
+// ════════════════════════════════════════
+let taxRate      = 30;
+let taxDuration  = 15*60;
+let taxAbateCost = 0;
+let taxEmissions = BASELINE_EMS;
+let taxBudgetLeft = START_BUDGET;
+
+function startTaxPhase(gs){
+  phase       = 'tax';
+  taxRate     = gs.taxRate||30;
+  taxDuration = (gs.taxDuration||15)*60;
+  taxAbateCost  = 0;
+  taxEmissions  = BASELINE_EMS;
+  taxBudgetLeft = START_BUDGET;
+
+  document.getElementById('tax-rate-disp').textContent = '€'+taxRate;
+
+  buildTaxAbateCards();
+  updateTaxSummary();
+  refreshTaxHud();
+  showPage('tax');
+
+  const elapsed   = gs.taxStartedAt ? Math.floor((Date.now()-gs.taxStartedAt)/1000) : 0;
+  const remaining = Math.max(0, taxDuration - elapsed);
+  startTimer(remaining, 'tax-timer', ()=>{ /* server ends it */ });
+}
+
+function buildTaxAbateCards(){
+  const container = document.getElementById('tax-abate-cards-container');
+  container.innerHTML = '';
+  activeTechs().forEach(t=>{
+    const cpt = myCosts[t.id];
+    const isSubsidised = mySubsidy===t.id;
+    const origCpt = isSubsidised ? Math.round(cpt/(1-SUBSIDY_DISCOUNT)) : cpt;
+    const maxSpend = cpt * t.maxT;
+    const cheaper = cpt < taxRate;
+
+    const card = document.createElement('div');
+    card.className = 'acard'+(isSubsidised?' subsidised':'');
+    card.innerHTML = `
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">
+        <span style="font-size:20px;">${t.icon}</span>
+        <span class="acard-name" style="color:${techColor(t.id)}">${t.name}</span>
+        ${isSubsidised?'<span class="badge purple" style="font-size:10px;">★ Subsidised</span>':''}
+        <span class="badge ${cheaper?'green':'red'}" style="font-size:10px;margin-left:auto;">
+          ${cheaper?'✓ Cheaper than tax':'✗ More than tax'}
+        </span>
+      </div>
+      <div class="acard-desc">
+        Cost per tonne: <b style="color:${techColor(t.id)}">€${cpt}/t</b>
+        ${isSubsidised?`<span style="color:var(--muted);text-decoration:line-through;font-size:10px;">€${origCpt}</span>`:''}
+        vs tax rate <b style="color:var(--yellow);">€${taxRate}/t</b>
+        · Max reduction: <b>${t.maxT}t</b>
+      </div>
+      <div style="margin-top:10px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <span class="label" style="margin:0;">Investment</span>
+          <span style="font-family:var(--mono);font-size:13px;color:${techColor(t.id)};">
+            €<span id="tax-spend-${t.id}">0</span> → <span id="tax-red-${t.id}">0</span>t reduced
+          </span>
+        </div>
+        <input type="range" min="0" max="${maxSpend}" value="0" step="${cpt}"
+               id="tax-sl-${t.id}" oninput="updateTaxSummary()"/>
+        <div class="slider-row"><span>€0</span><span>€${maxSpend}</span></div>
+      </div>`;
+    container.appendChild(card);
+  });
+}
+
+function updateTaxSummary(){
+  let totalSpend=0, totalReduce=0;
+  activeTechs().forEach(t=>{
+    const sl = document.getElementById('tax-sl-'+t.id);
+    if(!sl) return;
+    const spend = parseInt(sl.value)||0;
+    const reduce = Math.min(Math.floor(spend/myCosts[t.id]), t.maxT);
+    document.getElementById('tax-spend-'+t.id).textContent = spend;
+    document.getElementById('tax-red-'+t.id).textContent   = reduce;
+    totalSpend  += spend;
+    totalReduce += reduce;
+  });
+  taxAbateCost = totalSpend;
+  taxEmissions = Math.max(0, BASELINE_EMS - totalReduce);
+  const taxBill   = taxEmissions * taxRate;
+  const totalCost = totalSpend + taxBill;
+  taxBudgetLeft   = START_BUDGET - totalCost;
+
+  document.getElementById('tax-ab-cost').textContent    = euro(totalSpend);
+  document.getElementById('tax-final-ems').textContent  = taxEmissions+'t';
+  document.getElementById('tax-bill').textContent       = euro(taxBill);
+  document.getElementById('tax-total-cost').textContent = euro(totalCost);
+
+  refreshTaxHud();
+  saveTaxState();
+}
+
+function refreshTaxHud(){
+  const totalCost = taxAbateCost + taxEmissions*taxRate;
+  document.getElementById('hud-tax').innerHTML = `
+    <div class="hud-item"><div class="hud-val" style="color:var(--accent);">${playerName.substring(0,14)}</div><div class="hud-key">Firm</div></div>
+    <div class="hud-item"><div class="hud-val" style="color:${myGroup==='B'?'var(--purple)':'var(--accent)'}">${myGroup}</div><div class="hud-key">Group</div></div>
+    <div class="hud-item"><div class="hud-val" style="color:var(--yellow);">€${taxRate}/t</div><div class="hud-key">Tax Rate</div></div>
+    <div class="hud-item"><div class="hud-val" style="color:var(--red);">${euro(taxAbateCost)}</div><div class="hud-key">Abate Cost</div></div>
+    <div class="hud-item"><div class="hud-val" style="color:var(--red);">${euro(taxEmissions*taxRate)}</div><div class="hud-key">Tax Bill</div></div>`;
+}
+
+async function saveTaxState(){
+  const totalCost = taxAbateCost + taxEmissions*taxRate;
+  await db.ref(sessionId+'/players/'+safeKey(playerName)).update({
+    taxAbateCost, taxEmissions, taxBill:taxEmissions*taxRate,
+    taxTotalCost:totalCost, taxBudgetLeft:START_BUDGET-totalCost,
+    score:START_BUDGET-totalCost, ts:Date.now()
+  });
+  await db.ref(sessionId+'/lb/'+safeKey(playerName)).update({ score:START_BUDGET-totalCost });
+}
+
+// ════════════════════════════════════════
+// TAX RESULTS  — FIX: save state FIRST, then build UI from fresh DB read
+// ════════════════════════════════════════
+async function goToTaxResults(){
+  if(phase === 'tax-results') return; // prevent double-trigger
+  phase = 'tax-results';
+  clearInterval(timerInterval);
+
+  // Save final tax state before reading
+  await saveTaxState();
+
+  const playersSnap = await db.ref(sessionId+'/players').get();
+  const players = playersSnap.exists() ? Object.values(playersSnap.val()) : [];
+
+  const totalCost = taxAbateCost + taxEmissions*taxRate;
+  const abated    = BASELINE_EMS - taxEmissions;
+
+  document.getElementById('tax-res-firm-name').textContent  = playerName;
+  document.getElementById('tax-res-budget-left').textContent= euro(START_BUDGET-totalCost);
+  document.getElementById('tax-res-budget-left').className  = 'big'+(totalCost>START_BUDGET?' gold':'');
+  document.getElementById('tax-res-group').textContent      = myGroup==='B'?'B (Subsidised)':'A (No Subsidy)';
+  document.getElementById('tax-res-subsidy').textContent    = subsidyLabel(mySubsidy);
+  document.getElementById('tax-res-rate').textContent       = '€'+taxRate+'/tonne';
+  document.getElementById('tax-res-abated').textContent     = abated+'t';
+  document.getElementById('tax-res-final-ems').textContent  = taxEmissions+'t';
+  document.getElementById('tax-res-abcost').textContent     = euro(-taxAbateCost);
+  document.getElementById('tax-res-taxpaid').textContent    = euro(-(taxEmissions*taxRate));
+  document.getElementById('tax-res-totalcost').textContent  = euro(-totalCost);
+
+  let macHtml = '';
+  activeTechs().forEach(t=>{
+    const cpt = myCosts[t.id];
+    const cheaper = cpt < taxRate;
+    const sl = document.getElementById('tax-sl-'+t.id);
+    const spend = parseInt(sl?.value)||0;
+    const actualReduce  = Math.min(Math.floor(spend/cpt), t.maxT);
+    const optimalReduce = cheaper ? t.maxT : 0;
+    const wasOptimal    = actualReduce === optimalReduce;
+    macHtml += `<div class="stat">
+      <span class="sk">${t.icon} ${t.name}</span>
+      <span style="font-family:var(--mono);font-size:11px;">
+        <span style="color:${techColor(t.id)};">€${cpt}/t</span>
+        <span style="color:var(--muted);"> vs </span>
+        <span style="color:var(--yellow);">€${taxRate}/t tax</span>
+        <span style="color:${cheaper?'var(--green)':'var(--red)'}"> → ${cheaper?'abate':'pay tax'}</span>
+        <span style="color:${wasOptimal?'var(--green)':'var(--yellow)'}"> ${wasOptimal?'✅':'⚠️'}</span>
+      </span>
+    </div>`;
+  });
+  document.getElementById('tax-res-mac-table').innerHTML = macHtml;
+
+  const suboptimal = activeTechs().filter(t=>{
+    const cpt = myCosts[t.id];
+    const sl  = document.getElementById('tax-sl-'+t.id);
+    const spend = parseInt(sl?.value)||0;
+    const reduce = Math.min(Math.floor(spend/cpt), t.maxT);
+    return (cpt<taxRate && reduce<t.maxT) || (cpt>taxRate && reduce>0);
+  });
+  document.getElementById('tax-res-lesson').textContent = suboptimal.length===0
+    ? `✅ You abated optimally — investing in every technology cheaper than the €${taxRate}/t tax rate and paying the tax on the rest.`
+    : `⚠️ Your choices weren't fully optimal. Key rule: abate whenever your abatement cost/tonne < €${taxRate}/t (the tax rate), pay tax otherwise.`;
+
+  const grpA = players.filter(p=>p.group==='A' && p.taxTotalCost!==undefined);
+  const grpB = players.filter(p=>p.group==='B' && p.taxTotalCost!==undefined);
+  const avgA = grpA.length ? Math.round(grpA.reduce((s,p)=>s+(p.taxTotalCost||0),0)/grpA.length) : null;
+  const avgB = grpB.length ? Math.round(grpB.reduce((s,p)=>s+(p.taxTotalCost||0),0)/grpB.length) : null;
+  document.getElementById('tax-grp-cost-a').textContent = avgA!==null ? euro(avgA) : '—';
+  document.getElementById('tax-grp-cost-b').textContent = avgB!==null ? euro(avgB) : '—';
+  document.getElementById('tax-grp-explanation').textContent = (avgA!==null && avgB!==null)
+    ? (avgB<avgA
+        ? `Group B's avg cost (${euro(avgB)}) is lower than Group A's (${euro(avgA)}). The subsidy lowered their abatement cost below the tax rate, enabling cheaper compliance.`
+        : `Group A's avg cost (${euro(avgA)}) was similar to or lower than Group B's (${euro(avgB)}). Consider whether the subsidy tech was already the cheapest option for Group B.`)
+    : '';
+  document.getElementById('tax-res-session-label').textContent = 'Session: '+sessionId;
+  buildTaxResultsTable(players);
+  showPage('tax-results');
+}
+
+function buildTaxResultsTable(players){
+  const sorted = [...players]
+    .filter(p=>p.taxTotalCost!==undefined||p.taxAbateCost!==undefined)
+    .sort((a,b)=>(a.taxTotalCost||0)-(b.taxTotalCost||0));
+  document.getElementById('tax-results-tbody').innerHTML = sorted.map((p,i)=>{
+    const abated  = BASELINE_EMS-(p.taxEmissions||BASELINE_EMS);
+    const budLeft = START_BUDGET-(p.taxTotalCost||0);
+    const medal   = i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.';
+    return `<tr>
+      <td style="color:var(--muted);">${medal}</td>
+      <td style="${p.name===playerName?'color:var(--accent);font-weight:600;':''}">${p.name}</td>
+      <td><span class="badge ${p.group==='B'?'purple':'blue'}" style="font-size:10px;">${p.group}</span></td>
+      <td style="color:${techColor(p.subsidy||'')};">${p.subsidy?subsidyLabel(p.subsidy):'None'}</td>
+      <td style="color:var(--green);">${abated}t</td>
+      <td style="color:var(--yellow);">${p.taxEmissions||BASELINE_EMS}t</td>
+      <td style="color:var(--red);">${euro(-(p.taxAbateCost||0))}</td>
+      <td style="color:var(--red);">${euro(-(p.taxBill||0))}</td>
+      <td style="color:var(--red);">${euro(-(p.taxTotalCost||0))}</td>
+      <td style="color:${budLeft>=0?'var(--green)':'var(--red)'}">${euro(budLeft)}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function downloadTaxCSV(){
+  const playersSnap = await db.ref(sessionId+'/players').get();
+  const players = playersSnap.exists() ? Object.values(playersSnap.val()) : [];
+  const header = ['Rank','Firm','Group','Subsidy','AbatedTonnes','FinalEmissions','AbateCost','TaxPaid','TotalCost','BudgetLeft'];
+  const sorted = [...players].filter(p=>p.taxTotalCost!==undefined).sort((a,b)=>(a.taxTotalCost||0)-(b.taxTotalCost||0));
+  const rows = sorted.map((p,i)=>{
+    const abated  = BASELINE_EMS-(p.taxEmissions||BASELINE_EMS);
+    const budLeft = START_BUDGET-(p.taxTotalCost||0);
+    return [i+1,p.name,p.group,p.subsidy||'none',abated,p.taxEmissions||BASELINE_EMS,
+      -(p.taxAbateCost||0),-(p.taxBill||0),-(p.taxTotalCost||0),budLeft].join(',');
+  });
+  const csv = [`Carbon Pricing Game — Tax Stage — Session: ${sessionId}`,
+    `Tax Rate: €${taxRate}/t`,`Exported: ${new Date().toISOString()}`,'',header.join(','),...rows].join('\n');
+  const blob = new Blob([csv],{type:'text/csv'});
+  const a = document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`Tax_${sessionId}_${Date.now()}.csv`;
+  a.click();
+}
+
+// ════════════════════════════════════════
+// MARKET PHASE
+// ════════════════════════════════════════
+function startMarketPhase(gs){
+  phase = 'market';
+  budget = START_BUDGET;
+  permits = FREE_ALLOWANCES;
+  myEmissions = BASELINE_EMS;
+  abateCost = 0;
+  tradingPnL = 0;
+  buildAbateCards();
+  updateAbateSummary();
+  refreshHud();
+  populateFirmSelect();
+  showPage('market');
+  const etsDuration = gs.etsDuration ? gs.etsDuration*60 : MARKET_DURATION;
+  const elapsed     = gs.startedAt ? Math.floor((Date.now()-gs.startedAt)/1000) : 0;
+  const remaining   = Math.max(0, etsDuration - elapsed);
+  startTimer(remaining, 'market-timer', ()=>{});
+  db.ref(sessionId+'/offers').on('value', snap=>renderOffers(snap.val()||{}));
+  db.ref(sessionId+'/trades').on('value', snap=>renderTrades(snap.val()||{}));
+}
+
+function buildAbateCards(){
+  const container = document.getElementById('abate-cards-container');
+  container.innerHTML = '';
+  activeTechs().forEach(t=>{
+    const cpt = myCosts[t.id];
+    const isSubsidised = mySubsidy===t.id;
+    const origCpt = isSubsidised ? Math.round(cpt/(1-SUBSIDY_DISCOUNT)) : cpt;
+    const maxSpend = cpt * t.maxT;
+    const card = document.createElement('div');
+    card.className = 'acard'+(isSubsidised?' subsidised':'');
+    card.id = 'acard-'+t.id;
+    card.innerHTML = `
+      <div class="acard-icon">${t.icon}</div>
+      <div class="acard-name" style="color:${techColor(t.id)}">${t.name} ${isSubsidised?'<span class="badge purple" style="font-size:10px;padding:1px 7px;">★ Subsidised</span>':''}</div>
+      <div class="acard-desc">Cost: <b style="color:${techColor(t.id)}">€${cpt}/tonne</b>${isSubsidised?` <span style="color:var(--muted);text-decoration:line-through;">€${origCpt}</span> (subsidy applied)`:''} · Max reduction: <b>${t.maxT}t</b></div>
+      <div class="acard-stats">
+        <span class="badge blue">€${cpt}/t</span>
+        <span class="badge green">Max ${t.maxT}t</span>
+        ${isSubsidised?`<span class="badge purple">★ Subsidy</span>`:''}
+      </div>
+      <div style="margin-top:10px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+          <span class="label" style="margin:0;">Investment</span>
+          <span style="font-family:var(--mono);font-size:13px;color:${techColor(t.id)};">€<span id="ab-spend-${t.id}">0</span> → <span id="ab-red-${t.id}">0</span>t reduced</span>
+        </div>
+        <input type="range" min="0" max="${maxSpend}" value="0" step="${cpt}" id="sl-${t.id}" oninput="updateAbate()"/>
+        <div class="slider-row"><span>€0</span><span>€${maxSpend}</span></div>
+      </div>`;
+    container.appendChild(card);
+  });
+}
+
+function updateAbate(){
+  let totalSpend=0, totalReduce=0;
+  activeTechs().forEach(t=>{
+    const sl = document.getElementById('sl-'+t.id);
+    if(!sl) return;
+    const spend  = parseInt(sl.value)||0;
+    const cpt    = myCosts[t.id];
+    const reduce = Math.min(Math.floor(spend/cpt), t.maxT);
+    document.getElementById('ab-spend-'+t.id).textContent = spend;
+    document.getElementById('ab-red-'+t.id).textContent   = reduce;
+    totalSpend  += spend;
+    totalReduce += reduce;
+  });
+  abateCost   = totalSpend;
+  myEmissions = Math.max(0, BASELINE_EMS - totalReduce);
+  const netPos = permits - myEmissions;
+
+  document.getElementById('ab-total-cost').textContent  = euro(totalSpend);
+  document.getElementById('ab-budget-left').textContent = euro(START_BUDGET-totalSpend);
+  document.getElementById('ab-reduced').textContent     = totalReduce+'t';
+  document.getElementById('ab-final-ems').textContent   = myEmissions+'t';
+  document.getElementById('ab-permits').textContent     = permits;
+
+  const posEl = document.getElementById('ab-net-pos');
+  if(netPos>=0){ posEl.textContent='Long '+netPos+' (can sell '+netPos+')'; posEl.className='sv g'; }
+  else          { posEl.textContent='Short '+Math.abs(netPos)+' (need to buy '+Math.abs(netPos)+')'; posEl.className='sv r'; }
+
+  refreshHud();
+  savePlayerState();
+}
+function updateAbateSummary(){ updateAbate(); }
+
+async function savePlayerState(){
+  await db.ref(sessionId+'/players/'+safeKey(playerName)).update({
+    budget, permits, emissions:myEmissions, abateCost, tradingPnL,
+    group:myGroup, subsidy:mySubsidy, costs:myCosts,
+    score:budget-START_BUDGET, ts:Date.now()
+  });
+  await saveScore();
+}
+
+async function populateFirmSelect(){
+  const snap = await db.ref(sessionId+'/players').get();
+  const players = snap.exists() ? Object.values(snap.val()) : [];
+  const sel = document.getElementById('offer-target');
+  while(sel.options.length>1) sel.remove(1);
+  players.filter(p=>p.name!==playerName && p.group===myGroup).forEach(p=>{
+    const opt = document.createElement('option');
+    opt.value = p.name;
+    opt.textContent = p.name;
+    sel.appendChild(opt);
+  });
+}
+
+function setOfferSide(side){
+  offerSide = side;
+  document.getElementById('btn-sell').className = 'btn sm '+(side==='sell'?'green':'ghost');
+  document.getElementById('btn-buy').className  = 'btn sm '+(side==='buy'?'primary':'ghost');
+}
+
+async function postOffer(){
+  const qty   = parseInt(document.getElementById('offer-qty').value)||0;
+  const price = parseInt(document.getElementById('offer-price').value)||0;
+  const target= document.getElementById('offer-target').value;
+  const msg   = document.getElementById('offer-msg');
+  if(qty<=0||price<=0){ msg.textContent='Invalid qty or price.'; return; }
+  if(offerSide==='sell' && qty>permits){ msg.textContent='Not enough allowances to sell.'; return; }
+  if(offerSide==='buy' && price*qty>budget){ msg.textContent='Insufficient budget.'; return; }
+  if(offerSide==='sell'){
+    const snap = await db.ref(sessionId+'/offers').get();
+    const myOffers = snap.exists()
+      ? Object.values(snap.val()).filter(o=>o.seller===playerName&&o.side==='sell'&&o.status==='open')
+      : [];
+    if(myOffers.reduce((s,o)=>s+o.qty,0)+qty > permits){ msg.textContent='Total sell offers would exceed your allowances.'; return; }
+  }
+  const id = 'of_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
+  await db.ref(sessionId+'/offers/'+id).set({
+    id, side:offerSide,
+    seller: offerSide==='sell' ? playerName : target||'(open)',
+    buyer:  offerSide==='buy'  ? playerName : target||'(open)',
+    poster: playerName, target:target||null, group:myGroup,
+    qty, price, status:'open', ts:Date.now()
+  });
+  msg.textContent = target ? `Direct offer sent to ${target}!` : 'Open offer posted!';
+  setTimeout(()=>msg.textContent='',3000);
+}
+
+async function acceptOffer(offerId){
+  const snap = await db.ref(sessionId+'/offers/'+offerId).get();
+  if(!snap.exists()) return;
+  const offer = snap.val();
+  if(offer.status!=='open'||offer.poster===playerName) return;
+  const isSell = offer.side==='sell';
+  const cost   = offer.price*offer.qty;
+  if(isSell && cost>budget){ alert('Insufficient budget to accept this offer.'); return; }
+  if(!isSell && offer.qty>permits){ alert('Insufficient allowances to accept this offer.'); return; }
+  if(isSell){ permits+=offer.qty; budget-=cost; tradingPnL-=cost; }
+  else       { permits-=offer.qty; budget+=cost; tradingPnL+=cost; }
+  await db.ref(sessionId+'/offers/'+offerId).update({ status:'accepted', acceptedBy:playerName, acceptedAt:Date.now() });
+  const tradeId = 'tr_'+Date.now()+'_'+Math.random().toString(36).slice(2,5);
+  await db.ref(sessionId+'/trades/'+tradeId).set({
+    buyer:  isSell ? playerName : offer.poster,
+    seller: isSell ? offer.poster : playerName,
+    qty:offer.qty, price:offer.price, group:myGroup, ts:Date.now()
+  });
+  const posterKey  = safeKey(offer.poster);
+  const posterSnap = await db.ref(sessionId+'/players/'+posterKey).get();
+  if(posterSnap.exists()){
+    const p = posterSnap.val();
+    const newPermits = isSell ? (p.permits||FREE_ALLOWANCES)-offer.qty : (p.permits||FREE_ALLOWANCES)+offer.qty;
+    const newBudget  = isSell ? (p.budget||START_BUDGET)+cost : (p.budget||START_BUDGET)-cost;
+    const newPnL     = isSell ? (p.tradingPnL||0)+cost : (p.tradingPnL||0)-cost;
+    await db.ref(sessionId+'/players/'+posterKey).update({ permits:newPermits, budget:newBudget, tradingPnL:newPnL, score:newBudget-START_BUDGET });
+    await db.ref(sessionId+'/lb/'+posterKey).update({ score:newBudget-START_BUDGET });
+  }
+  refreshHud();
+  updateAbate();
+  savePlayerState();
+}
+
+async function cancelOffer(offerId){
+  await db.ref(sessionId+'/offers/'+offerId).update({ status:'cancelled' });
+}
+
+function renderOffers(offersObj){
+  const all  = Object.values(offersObj);
+  const open = all.filter(o=>o.status==='open');
+  const groupOpen = open.filter(o=>o.group===myGroup&&!o.target&&o.poster!==playerName);
+  const toMe  = open.filter(o=>o.target===playerName);
+  const mine  = open.filter(o=>o.poster===playerName);
+
+  const openEl = document.getElementById('open-offers-list');
+  openEl.innerHTML = groupOpen.length
+    ? groupOpen.map(o=>`<div class="offer-row flash">
+        <span style="color:${o.side==='sell'?'var(--green)':'var(--accent)'};">${o.side==='sell'?'SELL':'BUY'}</span>
+        <span style="flex:1;font-family:var(--mono);">${o.qty} × €${o.price}</span>
+        <span style="color:var(--muted);font-size:11px;">${o.poster.substring(0,10)}</span>
+        <button class="btn ${o.side==='sell'?'primary':'green'} sm" style="width:auto;padding:5px 10px;" onclick="acceptOffer('${o.id}')">Accept</button>
+      </div>`).join('')
+    : `<div style="color:var(--muted);font-size:12px;padding:8px 0;text-align:center;">No open offers in your group.</div>`;
+
+  const directEl = document.getElementById('direct-offers-list');
+  directEl.innerHTML = toMe.length
+    ? toMe.map(o=>`<div class="offer-row direct flash">
+        <span style="color:var(--purple);">DIRECT</span>
+        <span style="color:${o.side==='sell'?'var(--green)':'var(--accent)'};">${o.side==='sell'?'SELL':'BUY'}</span>
+        <span style="flex:1;font-family:var(--mono);">${o.qty} × €${o.price}</span>
+        <span style="color:var(--muted);font-size:11px;">from ${o.poster.substring(0,8)}</span>
+        <button class="btn ${o.side==='sell'?'primary':'green'} sm" style="width:auto;padding:5px 10px;" onclick="acceptOffer('${o.id}')">Accept</button>
+      </div>`).join('')
+    : `<div style="color:var(--muted);font-size:12px;padding:8px 0;text-align:center;">No direct offers.</div>`;
+
+  const myEl = document.getElementById('my-offers-list');
+  myEl.innerHTML = mine.length
+    ? mine.map(o=>`<div class="offer-row mine">
+        <span style="color:${o.side==='sell'?'var(--green)':'var(--accent)'};">${o.side==='sell'?'SELL':'BUY'}</span>
+        <span style="flex:1;font-family:var(--mono);">${o.qty} × €${o.price}</span>
+        <span style="font-size:10px;color:var(--muted);">${o.target?'→'+o.target.substring(0,8):'open'}</span>
+        <span style="cursor:pointer;color:var(--red);font-size:14px;" onclick="cancelOffer('${o.id}')">✕</span>
+      </div>`).join('')
+    : `<div style="color:var(--muted);font-size:12px;padding:8px 0;text-align:center;">No active offers.</div>`;
+}
+
+function renderTrades(tradesObj){
+  const trades = Object.values(tradesObj).sort((a,b)=>b.ts-a.ts).slice(0,20);
+  const el = document.getElementById('trades-list');
+  if(!trades.length){ el.innerHTML=`<div style="color:var(--muted);font-size:12px;padding:8px 0;text-align:center;">No trades yet.</div>`; return; }
+  el.innerHTML = trades.map(t=>{
+    const me = t.buyer===playerName||t.seller===playerName;
+    return `<div style="padding:5px 8px;border-radius:6px;margin-bottom:3px;font-family:var(--mono);font-size:11px;${me?'background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.15);':''}">
+      <span style="color:var(--green);">${t.qty}t</span> @ <span style="color:var(--yellow);">€${t.price}</span>
+      <span style="color:var(--muted);"> · ${t.buyer.substring(0,7)}←${t.seller.substring(0,7)}</span>
+      ${me?'<span style="color:var(--accent);"> ★</span>':''}
+    </div>`;
+  }).join('');
+}
+
+// ════════════════════════════════════════
+// RESULTS
+// ════════════════════════════════════════
+async function goToResults(){
+  phase = 'results';
+  db.ref(sessionId+'/offers').off();
+  db.ref(sessionId+'/trades').off();
+  clearInterval(timerInterval);
+
+  const shortfall   = Math.max(0, myEmissions-permits);
+  const penalty     = shortfall*PENALTY_PER_T;
+  const finalBudget = START_BUDGET - abateCost + tradingPnL - penalty;
+  budget = finalBudget;
+  await savePlayerState();
+
+  const playersSnap = await db.ref(sessionId+'/players').get();
+  const players = playersSnap.exists() ? Object.values(playersSnap.val()) : [];
+  const tradesSnap  = await db.ref(sessionId+'/trades').get();
+  const trades  = tradesSnap.exists() ? Object.values(tradesSnap.val()) : [];
+
+  const cheapest     = cheapestTech(myCosts);
+  const cheapestName = techById(cheapest)?.name||cheapest;
+  document.getElementById('res-firm-name').textContent = playerName;
+  document.getElementById('res-profit').textContent    = (finalBudget-START_BUDGET>=0?'+':'')+(finalBudget-START_BUDGET).toLocaleString();
+  document.getElementById('res-profit').className      = 'big'+(finalBudget<START_BUDGET?' gold':'');
+  document.getElementById('res-group').textContent     = myGroup==='B'?'B (Subsidised)':'A (No Subsidy)';
+  document.getElementById('res-subsidy').textContent   = subsidyLabel(mySubsidy);
+  document.getElementById('res-cheapest').textContent  = cheapestName+' (€'+myCosts[cheapest]+'/t)';
+  document.getElementById('res-baseline').textContent  = BASELINE_EMS+'t';
+  document.getElementById('res-abated').textContent    = (BASELINE_EMS-myEmissions)+'t';
+  document.getElementById('res-final-ems').textContent = myEmissions+'t';
+  document.getElementById('res-permits').textContent   = permits;
+  document.getElementById('res-abcost').textContent    = euro(-abateCost);
+  const pnlEl = document.getElementById('res-tradepnl');
+  pnlEl.textContent = euro(tradingPnL);
+  pnlEl.className   = 'sv'+(tradingPnL>=0?' g':' r');
+  document.getElementById('res-penalty').textContent   = penalty>0?'⚠️ '+euro(-penalty):'✅ None';
+  const compEl = document.getElementById('res-compliance');
+  if(shortfall>0){ compEl.textContent='❌ Non-compliant (short '+shortfall+')'; compEl.className='sv r'; }
+  else            { compEl.textContent='✅ Compliant'; compEl.className='sv g'; }
+
+  const grpA = trades.filter(t=>t.group==='A');
+  const grpB = trades.filter(t=>t.group==='B');
+  const avgA = grpA.length ? Math.round(grpA.reduce((s,t)=>s+t.price,0)/grpA.length) : null;
+  const avgB = grpB.length ? Math.round(grpB.reduce((s,t)=>s+t.price,0)/grpB.length) : null;
+  document.getElementById('grp-price-a').textContent = avgA?'€'+avgA:'No trades';
+  document.getElementById('grp-price-b').textContent = avgB?'€'+avgB:'No trades';
+
+  let explanation = '';
+  if(avgA&&avgB){
+    if(avgB<avgA) explanation=`Group B's carbon price (€${avgB}) is lower than Group A's (€${avgA}). The subsidies in Group B made abatement cheaper, reducing demand for allowances and pushing the market price down.`;
+    else if(avgA<avgB) explanation=`Group A's price (€${avgA}) came out lower than Group B's (€${avgB}). This may reflect differences in trading activity or abatement choices.`;
+    else explanation=`Both groups traded at similar prices (€${avgA}), suggesting subsidies had limited impact on equilibrium in this session.`;
+  }
+  document.getElementById('price-explanation').textContent = explanation;
+  document.getElementById('results-session-label').textContent = 'Session: '+sessionId;
+  buildResultsTable(players, trades);
+  showPage('results');
+}
+
+function buildResultsTable(players, trades){
+  const sorted = [...players].sort((a,b)=>(b.budget||START_BUDGET)-(a.budget||START_BUDGET));
+  document.getElementById('results-tbody').innerHTML = sorted.map((p,i)=>{
+    const b        = p.budget||START_BUDGET;
+    const profit   = b-START_BUDGET;
+    const shortfall= Math.max(0,(p.emissions||BASELINE_EMS)-(p.permits||FREE_ALLOWANCES));
+    const penalty  = shortfall*PENALTY_PER_T;
+    const compliant= shortfall===0;
+    const medal    = i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.';
+    return `<tr class="${compliant?'compliant':'noncompliant'}">
+      <td style="color:var(--muted);">${medal}</td>
+      <td style="${p.name===playerName?'color:var(--accent);font-weight:600;':''}">${p.name}</td>
+      <td><span class="badge ${p.group==='B'?'purple':'blue'}" style="font-size:10px;">${p.group}</span></td>
+      <td style="color:${techColor(p.subsidy||'')};">${p.subsidy?subsidyLabel(p.subsidy):'None'}</td>
+      <td style="color:var(--yellow);">${p.emissions||BASELINE_EMS}t</td>
+      <td>${p.permits||FREE_ALLOWANCES}</td>
+      <td style="color:var(--red);">${euro(-(p.abateCost||0))}</td>
+      <td style="color:${(p.tradingPnL||0)>=0?'var(--green)':'var(--red)'}">${euro(p.tradingPnL||0)}</td>
+      <td style="color:var(--red);">${penalty>0?euro(-penalty):'—'}</td>
+      <td style="color:${profit>=0?'var(--green)':'var(--red)'};">${profit>=0?'+':''}${profit.toLocaleString()}</td>
+      <td>${compliant?'<span style="color:var(--green);">✅</span>':'<span style="color:var(--red);">❌</span>'}</td>
+    </tr>`;
+  }).join('');
+}
+
+async function downloadCSV(){
+  const playersSnap = await db.ref(sessionId+'/players').get();
+  const players = playersSnap.exists() ? Object.values(playersSnap.val()) : [];
+  const tradesSnap  = await db.ref(sessionId+'/trades').get();
+  const trades  = tradesSnap.exists() ? Object.values(tradesSnap.val()) : [];
+  const header  = ['Rank','Firm','Group','Subsidy','FinalEmissions','AllowancesHeld','AbateCost','TradingPnL','Penalty','Profit','Compliant'];
+  const sorted  = [...players].sort((a,b)=>(b.budget||START_BUDGET)-(a.budget||START_BUDGET));
+  const rows    = sorted.map((p,i)=>{
+    const b = p.budget||START_BUDGET;
+    const profit = b-START_BUDGET;
+    const shortfall = Math.max(0,(p.emissions||BASELINE_EMS)-(p.permits||FREE_ALLOWANCES));
+    const penalty = shortfall*PENALTY_PER_T;
+    return [i+1,p.name,p.group,p.subsidy||'none',p.emissions||BASELINE_EMS,p.permits||FREE_ALLOWANCES,
+      -(p.abateCost||0),p.tradingPnL||0,-penalty,profit,shortfall===0?'Yes':'No'].join(',');
+  });
+  const tradeHeader = ['Buyer','Seller','Qty','Price','Group','Timestamp'];
+  const tradeRows   = trades.map(t=>[t.buyer,t.seller,t.qty,t.price,t.group,new Date(t.ts).toISOString()].join(','));
+  const csv = [`ETS Simulator — Session: ${sessionId}`,`Exported: ${new Date().toISOString()}`,'',
+    '=== PLAYER RESULTS ===',header.join(','),...rows,'','=== TRADES ===',tradeHeader.join(','),...tradeRows].join('\n');
+  const blob = new Blob([csv],{type:'text/csv'});
+  const a = document.createElement('a');
+  a.href=URL.createObjectURL(blob);
+  a.download=`ETS_${sessionId}_${Date.now()}.csv`;
+  a.click();
+}
+
+// ════════════════════════════════════════
+// TA POPUP — Results viewer
+// ════════════════════════════════════════
+function closeTAPopup(){
+  document.getElementById('ta-popup-overlay').classList.remove('open');
+}
+
+async function taShowPopup(type){
+  const sid = document.getElementById('ta-session-id').value.trim();
+  if(!sid){ alert('Enter a Session ID first.'); return; }
+
+  const overlay = document.getElementById('ta-popup-overlay');
+  const content = document.getElementById('ta-popup-content');
+  content.innerHTML = `<div style="text-align:center;padding:40px;color:var(--muted);font-family:var(--mono);">Loading results...</div>`;
+  overlay.classList.add('open');
+
+  const playersSnap = await db.ref(sid+'/players').get();
+  const players = playersSnap.exists() ? Object.values(playersSnap.val()) : [];
+  const tradesSnap  = await db.ref(sid+'/trades').get();
+  const trades  = tradesSnap.exists() ? Object.values(tradesSnap.val()) : [];
+  const stateSnap   = await db.ref(sid+'/gamestate').get();
+  const gs = stateSnap.val()||{};
+
+  if(type==='tax'){
+    content.innerHTML = buildTaxPopupHtml(players, gs);
+  } else {
+    content.innerHTML = buildETSPopupHtml(players, trades, gs);
+  }
+}
+
+function buildTaxPopupHtml(players, gs){
+  const rate = gs.taxRate||30;
+  const sorted = [...players]
+    .filter(p=>p.taxTotalCost!==undefined||p.taxAbateCost!==undefined)
+    .sort((a,b)=>(a.taxTotalCost||0)-(b.taxTotalCost||0));
+
+  const grpA = players.filter(p=>p.group==='A'&&p.taxTotalCost!==undefined);
+  const grpB = players.filter(p=>p.group==='B'&&p.taxTotalCost!==undefined);
+  const avgA = grpA.length ? Math.round(grpA.reduce((s,p)=>s+(p.taxTotalCost||0),0)/grpA.length) : null;
+  const avgB = grpB.length ? Math.round(grpB.reduce((s,p)=>s+(p.taxTotalCost||0),0)/grpB.length) : null;
+
+  const rows = sorted.map((p,i)=>{
+    const abated  = BASELINE_EMS-(p.taxEmissions||BASELINE_EMS);
+    const budLeft = START_BUDGET-(p.taxTotalCost||0);
+    const medal   = i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.';
+    return `<tr>
+      <td style="color:var(--muted);font-weight:600;">${medal}</td>
+      <td style="font-weight:600;">${p.name}</td>
+      <td><span class="badge ${p.group==='B'?'purple':'blue'}" style="font-size:10px;">${p.group}</span></td>
+      <td style="color:${techColor(p.subsidy||'')};">${p.subsidy?subsidyLabel(p.subsidy):'None'}</td>
+      <td style="color:var(--green);">${abated}t</td>
+      <td style="color:var(--yellow);">${p.taxEmissions||BASELINE_EMS}t</td>
+      <td style="color:var(--red);">${euro(-(p.taxAbateCost||0))}</td>
+      <td style="color:var(--red);">${euro(-(p.taxBill||0))}</td>
+      <td style="color:var(--red);">${euro(-(p.taxTotalCost||0))}</td>
+      <td style="color:${budLeft>=0?'var(--green)':'var(--red)'};">${euro(budLeft)}</td>
+    </tr>`;
+  }).join('');
+
+  return `
+    <div class="logo" style="margin-bottom:6px;">📊 Tax Stage Results</div>
+    <div class="logo-sub" style="margin-bottom:20px;">Session: ${document.getElementById('ta-session-id').value} · Tax Rate: €${rate}/t</div>
+    <div class="row" style="margin-bottom:16px;">
+      <div class="card y" style="flex:1 1 220px;max-width:280px;padding:16px 20px;">
+        <div class="sh">Group A</div>
+        <div style="font-family:var(--mono);font-size:28px;font-weight:600;color:var(--accent);">${avgA!==null?euro(avgA):'—'}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">avg. total cost · ${grpA.length} firms</div>
+      </div>
+      <div class="card p" style="flex:1 1 220px;max-width:280px;padding:16px 20px;">
+        <div class="sh">Group B (Subsidised)</div>
+        <div style="font-family:var(--mono);font-size:28px;font-weight:600;color:var(--purple);">${avgB!==null?euro(avgB):'—'}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">avg. total cost · ${grpB.length} firms</div>
+      </div>
+      ${avgA!==null&&avgB!==null?`<div class="card b" style="flex:1 1 220px;max-width:280px;padding:16px 20px;">
+        <div class="sh">Subsidy Effect</div>
+        <div style="font-family:var(--mono);font-size:28px;font-weight:600;color:${avgB<avgA?'var(--green)':'var(--yellow)'};">${avgB<avgA?'-'+euro(avgA-avgB):'≈ Equal'}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">Group B savings vs Group A</div>
+      </div>`:''}
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="result-table">
+        <thead><tr>
+          <th>Rank</th><th>Firm</th><th>Group</th><th>Subsidy</th>
+          <th>Abated</th><th>Final Ems.</th><th>Abate Cost</th><th>Tax Paid</th><th>Total Cost</th><th>Budget Left</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+function buildETSPopupHtml(players, trades, gs){
+  const sorted = [...players].sort((a,b)=>(b.budget||START_BUDGET)-(a.budget||START_BUDGET));
+  const grpA = trades.filter(t=>t.group==='A');
+  const grpB = trades.filter(t=>t.group==='B');
+  const avgA = grpA.length ? Math.round(grpA.reduce((s,t)=>s+t.price,0)/grpA.length) : null;
+  const avgB = grpB.length ? Math.round(grpB.reduce((s,t)=>s+t.price,0)/grpB.length) : null;
+  const compliantCount = sorted.filter(p=>{
+    const shortfall = Math.max(0,(p.emissions||BASELINE_EMS)-(p.permits||FREE_ALLOWANCES));
+    return shortfall===0;
+  }).length;
+
+  const rows = sorted.map((p,i)=>{
+    const b        = p.budget||START_BUDGET;
+    const profit   = b-START_BUDGET;
+    const shortfall= Math.max(0,(p.emissions||BASELINE_EMS)-(p.permits||FREE_ALLOWANCES));
+    const penalty  = shortfall*PENALTY_PER_T;
+    const compliant= shortfall===0;
+    const medal    = i===0?'🥇':i===1?'🥈':i===2?'🥉':(i+1)+'.';
+    return `<tr class="${compliant?'compliant':'noncompliant'}">
+      <td style="color:var(--muted);font-weight:600;">${medal}</td>
+      <td style="font-weight:600;">${p.name}</td>
+      <td><span class="badge ${p.group==='B'?'purple':'blue'}" style="font-size:10px;">${p.group}</span></td>
+      <td style="color:${techColor(p.subsidy||'')};">${p.subsidy?subsidyLabel(p.subsidy):'None'}</td>
+      <td style="color:var(--yellow);">${p.emissions||BASELINE_EMS}t</td>
+      <td>${p.permits||FREE_ALLOWANCES}</td>
+      <td style="color:var(--red);">${euro(-(p.abateCost||0))}</td>
+      <td style="color:${(p.tradingPnL||0)>=0?'var(--green)':'var(--red)'}">${euro(p.tradingPnL||0)}</td>
+      <td style="color:var(--red);">${penalty>0?euro(-penalty):'—'}</td>
+      <td style="color:${profit>=0?'var(--green)':'var(--red)'};">${profit>=0?'+':''}${profit.toLocaleString()}</td>
+      <td>${compliant?'<span style="color:var(--green);">✅</span>':'<span style="color:var(--red);">❌ (-'+shortfall+'t)</span>'}</td>
+    </tr>`;
+  }).join('');
+
+  return `
+    <div class="logo" style="margin-bottom:6px;">🏆 ETS Market Results</div>
+    <div class="logo-sub" style="margin-bottom:20px;">Session: ${document.getElementById('ta-session-id').value} · ${trades.length} trades executed</div>
+    <div class="row" style="margin-bottom:16px;">
+      <div class="card y" style="flex:1 1 200px;max-width:240px;padding:16px 20px;">
+        <div class="sh">Group A Carbon Price</div>
+        <div style="font-family:var(--mono);font-size:28px;font-weight:600;color:var(--yellow);">${avgA?'€'+avgA:'No trades'}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">avg. trade price · ${grpA.length} trades</div>
+      </div>
+      <div class="card p" style="flex:1 1 200px;max-width:240px;padding:16px 20px;">
+        <div class="sh">Group B Carbon Price</div>
+        <div style="font-family:var(--mono);font-size:28px;font-weight:600;color:var(--purple);">${avgB?'€'+avgB:'No trades'}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">avg. trade price · ${grpB.length} trades</div>
+      </div>
+      <div class="card g" style="flex:1 1 200px;max-width:240px;padding:16px 20px;">
+        <div class="sh">Compliance</div>
+        <div style="font-family:var(--mono);font-size:28px;font-weight:600;color:var(--green);">${compliantCount}/${sorted.length}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">firms compliant</div>
+      </div>
+      ${avgA&&avgB?`<div class="card b" style="flex:1 1 200px;max-width:240px;padding:16px 20px;">
+        <div class="sh">Price Difference</div>
+        <div style="font-family:var(--mono);font-size:28px;font-weight:600;color:var(--accent);">€${Math.abs(avgA-avgB)}</div>
+        <div style="font-size:11px;color:var(--muted);margin-top:4px;">${avgB<avgA?'B cheaper (subsidy effect)':'A cheaper'}</div>
+      </div>`:''}
+    </div>
+    <div style="overflow-x:auto;">
+      <table class="result-table">
+        <thead><tr>
+          <th>Rank</th><th>Firm</th><th>Group</th><th>Subsidy</th>
+          <th>Final Ems.</th><th>Allowances</th><th>Abate Cost</th><th>Trade P&L</th><th>Penalty</th><th>Profit</th><th>Status</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+// ════════════════════════════════════════
+// TA PANEL
+// ════════════════════════════════════════
+const TA_PASSWORD = 'ets2025';
+
+async function openTA(){
+  const pw = prompt('Enter TA password:');
+  if(pw!==TA_PASSWORD){ alert('Wrong password!'); return; }
+  showPage('ta');
+  await refreshTAPanel();
+  await refreshAllSessions();
+  setInterval(refreshTAPanel, 4000);
+  setInterval(refreshAllSessions, 8000);
+}
+
+async function refreshTAPanel(){
+  const sid = document.getElementById('ta-session-id').value.trim();
+  if(!sid){ document.getElementById('ta-phase').textContent='(enter session ID)'; return; }
+  const stateSnap = await db.ref(sid+'/gamestate').get();
+  const state = stateSnap.val()||{phase:'not started'};
+  document.getElementById('ta-phase').textContent    = state.phase||'not started';
+  document.getElementById('ta-session-disp').textContent = sid;
+
+  const playersSnap = await db.ref(sid+'/players').get();
+  const players = playersSnap.exists()?Object.values(playersSnap.val()):[];
+  document.getElementById('ta-players').textContent = players.length;
+
+  const tradesSnap = await db.ref(sid+'/trades').get();
+  const trades = tradesSnap.exists()?Object.values(tradesSnap.val()):[];
+  const grpA = trades.filter(t=>t.group==='A');
+  const grpB = trades.filter(t=>t.group==='B');
+  const avgA = grpA.length?Math.round(grpA.reduce((s,t)=>s+t.price,0)/grpA.length):null;
+  const avgB = grpB.length?Math.round(grpB.reduce((s,t)=>s+t.price,0)/grpB.length):null;
+
+  document.getElementById('ta-market-overview').innerHTML=`
+    <div class="stat"><span class="sk">Total trades</span><span class="sv">${trades.length}</span></div>
+    <div class="stat"><span class="sk">Group A avg price</span><span class="sv y">${avgA?'€'+avgA:'—'}</span></div>
+    <div class="stat"><span class="sk">Group B avg price</span><span class="sv p">${avgB?'€'+avgB:'—'}</span></div>`;
+
+  document.getElementById('ta-player-list').innerHTML = players.length
+    ? players.sort((a,b)=>(b.budget||START_BUDGET)-(a.budget||START_BUDGET)).map((p,i)=>`
+      <div class="lb-row ${i%2===0?'even':''}">
+        <span class="lb-rank">${i+1}.</span>
+        <span class="lb-name">${p.name}</span>
+        <span class="badge ${p.group==='B'?'purple':'blue'}" style="font-size:10px;">${p.group}</span>
+        <span style="font-size:11px;color:var(--muted);">${p.subsidy?subsidyLabel(p.subsidy):'no sub'}</span>
+        <span style="font-size:11px;color:var(--muted);">${p.emissions!==undefined?p.emissions+'t':''}</span>
+        <span class="lb-score">${((p.budget||START_BUDGET)-START_BUDGET>=0?'+':'')+((p.budget||START_BUDGET)-START_BUDGET).toLocaleString()}</span>
+      </div>`).join('')
+    : `<div style="color:var(--muted);font-size:12px;padding:8px;">No players yet.</div>`;
+}
+
+// ════════════════════════════════════════
+// ALL LIVE SESSIONS
+// ════════════════════════════════════════
+async function refreshAllSessions(){
+  const container = document.getElementById('ta-sessions-list');
+  container.innerHTML = `<div style="color:var(--muted);font-size:12px;text-align:center;padding:12px 0;font-family:var(--mono);">Scanning...</div>`;
+
+  let snapshot;
+  try { snapshot = await db.ref('/').get(); }
+  catch(e){ container.innerHTML=`<div style="color:var(--red);font-size:12px;padding:8px;">Error: ${e.message}</div>`; return; }
+
+  if(!snapshot.exists()){
+    container.innerHTML=`<div style="color:var(--muted);font-size:12px;text-align:center;padding:12px 0;font-family:var(--mono);">No sessions found.</div>`;
+    return;
+  }
+
+  const root = snapshot.val();
+  const sessions = Object.entries(root)
+    .filter(([key,val])=>val && typeof val==='object' && val.gamestate)
+    .map(([key,val])=>({ id:key, ...val.gamestate, playerCount: val.players ? Object.keys(val.players).length : 0 }))
+    .sort((a,b)=>(b.ts||0)-(a.ts||0));
+
+  if(!sessions.length){
+    container.innerHTML=`<div style="color:var(--muted);font-size:12px;text-align:center;padding:12px 0;font-family:var(--mono);">No active sessions found.</div>`;
+    return;
+  }
+
+  const phaseColor = {
+    'lobby':'var(--muted2)','tax':'var(--purple)','tax-results':'var(--yellow)',
+    'market':'var(--green)','results':'var(--accent)'
+  };
+  const currentSid = document.getElementById('ta-session-id').value.trim();
+
+  container.innerHTML = sessions.map(s=>{
+    const col = phaseColor[s.phase]||'var(--muted2)';
+    const isCurrent = currentSid === s.id;
+    return `<div class="session-row${isCurrent?' current':''}">
+      <div style="display:flex;flex-direction:column;gap:4px;flex:1;min-width:0;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="session-name">${s.id}</span>
+          ${isCurrent?'<span style="color:var(--accent);font-size:10px;font-family:var(--mono);">◀ current</span>':''}
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <span class="badge" style="background:transparent;border-color:${col};color:${col};font-size:10px;padding:1px 8px;">${s.phase||'unknown'}</span>
+          <span class="session-meta">👤 ${s.playerCount} player${s.playerCount!==1?'s':''}</span>
+          ${s.size?`<span class="session-meta">size: ${s.size}</span>`:''}
+          ${s.taxRate?`<span class="session-meta">tax: €${s.taxRate}/t</span>`:''}
+          ${s.ts?`<span class="session-meta">${new Date(s.ts).toLocaleTimeString()}</span>`:''}
+        </div>
+      </div>
+      <div class="session-actions">
+        <button class="btn ghost sm" style="width:auto;color:var(--accent);border-color:rgba(56,189,248,0.3);"
+          onclick="taLoadSession('${s.id}')">Load</button>
+        <button class="btn ghost sm" style="width:auto;color:var(--yellow);border-color:rgba(251,191,36,0.3);"
+          onclick="taPauseSession('${s.id}')">Pause</button>
+        <button class="btn ghost sm" style="width:auto;color:var(--red);border-color:rgba(248,113,113,0.3);"
+          onclick="taDeleteSession('${s.id}')">Delete</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function taLoadSession(sid){
+  document.getElementById('ta-session-id').value = sid;
+  refreshTAPanel();
+  refreshAllSessions();
+}
+
+async function taPauseSession(sid){
+  if(!confirm(`Pause session "${sid}"?\nThis moves all players back to the lobby.`)) return;
+  await db.ref(sid+'/gamestate').update({ phase:'lobby', pausedAt:Date.now(), ts:Date.now() });
+  refreshAllSessions();
+  if(document.getElementById('ta-session-id').value.trim()===sid) refreshTAPanel();
+}
+
+async function taDeleteSession(sid){
+  if(!confirm(`Delete session "${sid}" permanently?\nAll player data will be lost.`)) return;
+  await db.ref(sid).remove();
+  if(document.getElementById('ta-session-id').value.trim()===sid){
+    document.getElementById('ta-session-id').value='';
+    document.getElementById('ta-phase').textContent='—';
+    document.getElementById('ta-session-disp').textContent='—';
+    document.getElementById('ta-players').textContent='—';
+    document.getElementById('ta-market-overview').innerHTML='<span style="color:var(--muted);">No session loaded.</span>';
+    document.getElementById('ta-player-list').innerHTML='';
+  }
+  refreshAllSessions();
+}
+
+async function taStartTax(){
+  const sid    = document.getElementById('ta-session-id').value.trim();
+  const size   = parseInt(document.getElementById('ta-session-size').value)||10;
+  const rate   = parseInt(document.getElementById('ta-tax-rate').value)||30;
+  const taxDur = parseInt(document.getElementById('ta-tax-duration').value)||15;
+  if(!sid){ alert('Enter a Session ID first!'); return; }
+  sessionId = sid;
+  // Create the session node so students can find it
+  await db.ref(sid+'/gamestate').set({ phase:'tax', size, taxRate:rate, taxDuration:taxDur, taxStartedAt:Date.now(), ts:Date.now() });
+  refreshTAPanel(); refreshAllSessions();
+  alert('Tax phase started! Tax rate: €'+rate+'/t · Duration: '+taxDur+' min');
+}
+
+async function taEndTax(){
+  const sid = document.getElementById('ta-session-id').value.trim();
+  if(!sid){ alert('No session ID.'); return; }
+  if(!confirm('End the Tax Phase and show Tax Results?')) return;
+  await db.ref(sid+'/gamestate').update({ phase:'tax-results', taxEndedAt:Date.now(), ts:Date.now() });
+  refreshTAPanel(); refreshAllSessions();
+}
+
+async function taStartETS(){
+  const sid    = document.getElementById('ta-session-id').value.trim();
+  const size   = parseInt(document.getElementById('ta-session-size').value)||10;
+  const etsDur = parseInt(document.getElementById('ta-ets-duration').value)||45;
+  if(!sid){ alert('Enter a Session ID first!'); return; }
+  sessionId = sid;
+  // Ensure session node exists so students can find it
+  const stateSnap = await db.ref(sid+'/gamestate').get();
+  if(!stateSnap.exists()){
+    await db.ref(sid+'/gamestate').set({ phase:'lobby', size, ts:Date.now() });
+  }
+  await db.ref(sid+'/offers').remove();
+  await db.ref(sid+'/trades').remove();
+  await db.ref(sid+'/gamestate').update({ phase:'market', size, etsDuration:etsDur, startedAt:Date.now(), ts:Date.now() });
+  refreshTAPanel(); refreshAllSessions();
+  alert('ETS Market Phase started! Duration: '+etsDur+' min');
+}
+
+async function taEndMarket(){
+  const sid = document.getElementById('ta-session-id').value.trim();
+  if(!sid){ alert('No session ID.'); return; }
+  if(!confirm('End the Market Phase and move all players to Results?')) return;
+  await db.ref(sid+'/gamestate').update({ phase:'results', endedAt:Date.now(), ts:Date.now() });
+  refreshTAPanel(); refreshAllSessions();
+}
+
+async function taBroadcast(){
+  const sid = document.getElementById('ta-session-id').value.trim();
+  const msg = document.getElementById('ta-broadcast-msg').value.trim();
+  if(!sid||!msg){ alert('Enter session ID and message.'); return; }
+  await db.ref(sid+'/broadcast').set({ text:msg, ts:Date.now() });
+  document.getElementById('ta-broadcast-msg').value='';
+  alert('Message broadcast to all players.');
+}
+
+async function taReset(){
+  const sid = document.getElementById('ta-session-id').value.trim();
+  if(!sid){ alert('No session ID.'); return; }
+  if(!confirm('Reset all data for session "'+sid+'"? This cannot be undone.')) return;
+  await db.ref(sid).remove();
+  refreshTAPanel(); refreshAllSessions();
+  alert('Session reset.');
+}
+</script>
+</body>
+</html>
